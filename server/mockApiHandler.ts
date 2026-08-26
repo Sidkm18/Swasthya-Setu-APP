@@ -1,4 +1,5 @@
 import {
+  BookingWorkflowError,
   cancelSharedBooking,
   createSharedBooking,
   getOwnedChild,
@@ -16,6 +17,20 @@ import { getDataFilePath } from "../shared/runtimeData.js";
 import { readJsonArray as sharedReadJsonArray, writeJsonAtomicSync } from "../shared/jsonStore.js";
 import { clearSessionCookie, createSessionToken, getRequestSession, isDemoMode, setSessionCookie } from "../shared/authSession.js";
 import { consumeDemoAuthRateLimit, requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
+import { demoOtpRequestSchema, demoOtpVerifySchema } from "../shared/authSchemas.js";
+import {
+  RequestValidationError,
+  assistantQuerySchema,
+  bookingCreateSchema,
+  bookingRescheduleSchema,
+  childCreateSchema,
+  getIdempotencyKeyFromHeaders,
+  parseJsonBody,
+  profileUpdateSchema,
+  vaccineCompletionSchema,
+  voiceSttSchema,
+  voiceTtsPostSchema,
+} from "../shared/requestSchemas.js";
 
 type UserRow = {
   id: number;
@@ -214,6 +229,23 @@ function sendJson(
   res.statusCode = statusCode;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.end(JSON.stringify(data));
+}
+
+function sendKnownError(
+  res: { statusCode: number; setHeader: (name: string, value: string) => void; end: (body: string) => void },
+  error: unknown,
+  fallbackMessage: string,
+  fallbackStatus = 400,
+): void {
+  if (error instanceof RequestValidationError || error instanceof BookingWorkflowError) {
+    const payload: { error: string; details?: string[] } = { error: error.message };
+    if (error instanceof RequestValidationError && error.details?.length) {
+      payload.details = error.details;
+    }
+    sendJson(res, payload, error.status);
+    return;
+  }
+  sendJson(res, { error: error instanceof Error ? error.message : fallbackMessage }, fallbackStatus);
 }
 
 function startOfDay(date: Date): Date {
@@ -873,9 +905,9 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
       const clientKey = (typeof forwarded === "string" ? forwarded.split(",")[0]?.trim() : undefined) || (typeof req.headers?.["x-real-ip"] === "string" ? req.headers["x-real-ip"] as string : undefined) || "local";
       const limit = consumeDemoAuthRateLimit("request", clientKey);
       if (!limit.allowed) { res.setHeader("Retry-After", String(limit.retryAfterSeconds)); sendJson(res, { error: "Too many demo OTP requests" }, 429); return; }
-      sendJson(res, { ...requestDemoOtp(await parseBody(req) as { name: string; phone: string }), demo: true, demoOtpLabel: "Demo OTP — simulated and not identity verification" });
+      sendJson(res, { ...requestDemoOtp(await parseJsonBody(req, demoOtpRequestSchema, { maxBytes: 4096 })), demo: true, demoOtpLabel: "Demo OTP — simulated and not identity verification" });
     }
-    catch (error) { sendJson(res, { error: error instanceof Error ? error.message : "Invalid demo user details" }, 400); }
+    catch (error) { sendKnownError(res, error, "Invalid demo user details"); }
     return;
   }
 
@@ -885,9 +917,9 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
       const clientKey = (typeof forwarded === "string" ? forwarded.split(",")[0]?.trim() : undefined) || (typeof req.headers?.["x-real-ip"] === "string" ? req.headers["x-real-ip"] as string : undefined) || "local";
       const limit = consumeDemoAuthRateLimit("verify", clientKey);
       if (!limit.allowed) { res.setHeader("Retry-After", String(limit.retryAfterSeconds)); sendJson(res, { error: "Too many demo OTP attempts" }, 429); return; }
-      const result = await verifyDemoOtp(await parseBody(req) as { challengeId: string; otp: string }); setSessionCookie(res, result.token); sendJson(res, { user: result.user, demo: true });
+      const result = await verifyDemoOtp(await parseJsonBody(req, demoOtpVerifySchema, { maxBytes: 4096 })); setSessionCookie(res, result.token); sendJson(res, { user: result.user, demo: true });
     }
-    catch (error) { sendJson(res, { error: error instanceof Error ? error.message : "Invalid demo OTP" }, 400); }
+    catch (error) { sendKnownError(res, error, "Invalid demo OTP"); }
     return;
   }
 
@@ -917,11 +949,7 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
   if (!publicPath && !sessionUser) { sendJson(res, { error: "Authenticated user not found" }, 401); return; }
 
         if (method === "POST" && pathname === "/api/voice/stt") {
-          const body = (await parseBody(req)) as Partial<{
-            audioBase64: string;
-            mimeType: string;
-            languageCode: string;
-          }>;
+          const body = await parseJsonBody(req, voiceSttSchema, { maxBytes: 6500000 });
 
           const audioBase64 = body.audioBase64?.trim();
           if (!audioBase64) {
@@ -962,11 +990,7 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
           const searchLanguageCode = url?.searchParams.get("languageCode")?.trim();
           const searchRate = url?.searchParams.get("rate");
           const body = method === "POST"
-            ? (await parseBody(req)) as Partial<{
-                text: string;
-                languageCode: string;
-                rate: number;
-              }>
+            ? await parseJsonBody(req, voiceTtsPostSchema, { maxBytes: 8192 })
             : {};
 
           const text = searchText || body.text?.trim() || "";
@@ -1074,32 +1098,9 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
         }
 
         if (method === "POST" && pathname === "/api/bookings") {
-          const body = (await parseBody(req)) as Partial<{
-            childId: string;
-            vaccineId: string;
-            vaccineName: string;
-            centerId: string;
-            centerName: string;
-            centerAddress: string;
-            centerCity: string;
-            sessionSite: string;
-            date: string;
-            time: string;
-          }>;
-
-          const ownedBookingChild = getOwnedChild(db, String(sessionUser.id), String(body.childId || ""));
-          if (!ownedBookingChild) {
-            sendJson(res, { error: "Child not found" }, 404);
-            return;
-          }
-
-          if (!body.childId || !body.centerId || !body.date || !body.time) {
-            sendJson(res, { error: "childId, centerId, date, and time are required" }, 400);
-            return;
-          }
-
           try {
-            const booking = createSharedBooking({
+            const body = await parseJsonBody(req, bookingCreateSchema, { maxBytes: 16 * 1024 });
+            const result = await createSharedBooking({
               childId: body.childId,
               vaccineId: body.vaccineId,
               vaccineName: body.vaccineName,
@@ -1110,10 +1111,11 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
               sessionSite: body.sessionSite,
               date: body.date,
               time: body.time,
+              clientRequestKey: getIdempotencyKeyFromHeaders(req.headers),
             }, String(sessionUser.id));
-            sendJson(res, booking, 201);
+            sendJson(res, result.booking, result.replayed ? 200 : 201);
           } catch (error) {
-            sendJson(res, { error: error instanceof Error ? error.message : "Unable to create booking" }, 400);
+            sendKnownError(res, error, "Unable to create booking");
           }
           return;
         }
@@ -1161,24 +1163,9 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
             sendJson(res, { error: "Booking not found" }, 404);
             return;
           }
-          const body = (await parseBody(req)) as Partial<{
-            newDate: string;
-            newTime: string;
-            newCenterId: string;
-            newCenterName: string;
-            newCenterAddress: string;
-            newCenterCity: string;
-            newSessionSite: string;
-            remarks: string;
-          }>;
-
-          if (!body.newDate || !body.newTime) {
-            sendJson(res, { error: "newDate and newTime are required" }, 400);
-            return;
-          }
-
           try {
-            const result = rescheduleSharedBooking(bookingId, {
+            const body = await parseJsonBody(req, bookingRescheduleSchema, { maxBytes: 16 * 1024 });
+            const result = await rescheduleSharedBooking(bookingId, {
               newDate: body.newDate,
               newTime: body.newTime,
               newCenterId: body.newCenterId,
@@ -1191,7 +1178,7 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
             }, String(sessionUser.id));
             sendJson(res, result.replacement);
           } catch (error) {
-            sendJson(res, { error: error instanceof Error ? error.message : "Unable to reschedule booking" }, 400);
+            sendKnownError(res, error, "Unable to reschedule booking");
           }
           return;
         }
@@ -1216,12 +1203,7 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
         }
 
         if (method === "PUT" && pathname === "/api/users/profile") {
-          const body = (await parseBody(req)) as Partial<{
-            name: string;
-            phone: string;
-            language: string;
-            notificationsEnabled: boolean;
-          }>;
+          const body = await parseJsonBody(req, profileUpdateSchema, { maxBytes: 4096 });
           const users = db.users;
           const existingIndex = users.findIndex((user) => user.id === sessionUser.id);
           const existing = existingIndex >= 0 ? users[existingIndex] : undefined;
@@ -1259,14 +1241,14 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
         }
 
         if (method === "POST" && pathname === "/api/children") {
-          const body = (await parseBody(req)) as Partial<ChildRow>;
+          const body = await parseJsonBody(req, childCreateSchema, { maxBytes: 4096 });
           const children = db.children;
           const row: ChildRow = {
             id: nextId(children),
             user_id: sessionUser.id,
-            name: body.name?.trim() || `Child ${nextId(children)}`,
-            dob: body.dob || toIsoDate(new Date()),
-            gender: body.gender || "male",
+            name: body.name,
+            dob: body.dob,
+            gender: body.gender,
             blood_group: body.blood_group ?? null,
             created_at: new Date().toISOString(),
           };
@@ -1360,7 +1342,7 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
             return;
           }
           const vaccineId = Number(completeMatch[2]);
-          const body = (await parseBody(req)) as { completedDate?: string; centerName?: string; notes?: string };
+          const body = await parseJsonBody(req, vaccineCompletionSchema, { maxBytes: 8192 });
           const vaccine = db.vaccines.find((row) => row.id === vaccineId);
           if (!vaccine) {
             sendJson(res, { error: "Vaccine not found" }, 404);
@@ -1408,18 +1390,7 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
         }
 
         if (method === "POST" && pathname === "/api/assistant/query") {
-          const body = (await parseBody(req)) as {
-            message?: string;
-            rawMessage?: string;
-            childId?: string;
-            lat?: number;
-            lng?: number;
-            language?: string;
-          };
-          if (!body.message?.trim()) {
-            sendJson(res, { error: "Message is required" }, 400);
-            return;
-          }
+          const body = await parseJsonBody(req, assistantQuerySchema, { maxBytes: 8192 });
 
           const childId = typeof body.childId === "string" && body.childId.trim() ? body.childId.trim() : null;
           if (childId && !getOwnedChild(db, String(sessionUser.id), childId)) {

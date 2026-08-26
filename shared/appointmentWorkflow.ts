@@ -1,4 +1,4 @@
-import { getDataFilePath } from "./runtimeData.js";
+import { getDataFilePath, getRepository } from "./runtimeData.js";
 import { readJsonArray as sharedReadJsonArray, writeJsonAtomicSync } from "./jsonStore.js";
 
 export type UserRow = {
@@ -63,6 +63,7 @@ export type CenterRow = {
 
 export type BookingRow = {
   id: number;
+  user_id?: number;
   child_id: number;
   child_name: string;
   vaccine_id: number | string;
@@ -97,6 +98,7 @@ export type BookingRow = {
   rescheduled_from_appointment_id?: string;
   administered_by?: string;
   language?: string;
+  client_request_key?: string;
 };
 
 export type SlotRow = {
@@ -201,6 +203,7 @@ export type BookingCreateInput = {
   sessionSite?: string;
   date: string;
   time: string;
+  clientRequestKey?: string;
 };
 
 export type BookingCancelInput = {
@@ -289,6 +292,13 @@ export type CenterResponse = {
   phone?: string;
   district?: string;
   state?: string;
+};
+
+type BookingSlotKey = {
+  centerId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
 };
 
 const tableFiles = {
@@ -425,8 +435,7 @@ function findChild(db: WorkflowDb, childId: string): ChildRow | undefined {
 
 function findVaccine(db: WorkflowDb, vaccineId?: string, vaccineName?: string): VaccineRow | undefined {
   if (vaccineId) {
-    const vaccine = db.vaccines.find((row) => String(row.id) === String(vaccineId));
-    if (vaccine) return vaccine;
+    return db.vaccines.find((row) => String(row.id) === String(vaccineId));
   }
   if (vaccineName) {
     return db.vaccines.find((row) => row.name.toLowerCase() === vaccineName.toLowerCase());
@@ -459,6 +468,96 @@ function parseTimeRange(timeValue: string): { startTime: string; endTime: string
     startTime: normalized,
     endTime: normalized,
   };
+}
+
+export class BookingWorkflowError extends Error {
+  status: number;
+  code: string;
+
+  constructor(message: string, status = 400, code = "BOOKING_ERROR") {
+    super(message);
+    this.name = "BookingWorkflowError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function parseStrictIsoDate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10) === value ? parsed : null;
+}
+
+function assertBookingDate(date: string): string {
+  const parsed = parseStrictIsoDate(date);
+  if (!parsed) {
+    throw new BookingWorkflowError("date must be a valid ISO date", 400, "INVALID_DATE");
+  }
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  if (parsed.getTime() < today.getTime()) {
+    throw new BookingWorkflowError("date must be today or in the future", 400, "PAST_DATE");
+  }
+
+  return date;
+}
+
+function normalizeBookingTime(time: string): string {
+  const { startTime, endTime } = parseTimeRange(time);
+  return `${startTime} - ${endTime}`;
+}
+
+function activeBookingStatuses() {
+  return new Set(["booked", "pending", "checked_in", "vaccinated"]);
+}
+
+function isActiveBookingStatus(status: string | undefined): boolean {
+  return activeBookingStatuses().has(String(status || "booked"));
+}
+
+function bookingIdentityKey(userId: string | number, childId: string | number, vaccineId: string | number, date: string, time: string): string {
+  const { startTime, endTime } = parseTimeRange(time);
+  return [String(userId), String(childId), String(vaccineId), date, startTime, endTime].join("|");
+}
+
+function buildSlotKey(centerId: string, date: string, time: string): BookingSlotKey {
+  const { startTime, endTime } = parseTimeRange(time);
+  return {
+    centerId: String(centerId),
+    date,
+    startTime,
+    endTime,
+  };
+}
+
+function findSlot(slots: SlotRow[], slotKey: BookingSlotKey): SlotRow | undefined {
+  return slots.find(
+    (slot) =>
+      String(slot.center_id) === slotKey.centerId
+      && slot.date === slotKey.date
+      && slot.start_time === slotKey.startTime
+      && slot.end_time === slotKey.endTime,
+  );
+}
+
+export function reserveSlotOrThrow(slotKey: BookingSlotKey, capacity: number | undefined, slots: SlotRow[]): SlotRow[] {
+  const slot = findSlot(slots, slotKey);
+  if (!slot) {
+    throw new BookingWorkflowError("Selected appointment slot is unavailable", 400, "SLOT_NOT_FOUND");
+  }
+
+  const slotCapacity = Math.max(1, Number(capacity ?? slot.capacity) || 1);
+  if (slot.booked >= slotCapacity) {
+    throw new BookingWorkflowError("Selected appointment slot is full", 409, "SLOT_FULL");
+  }
+
+  return slots.map((current) => (
+    current.id === slot.id
+      ? { ...current, booked: current.booked + 1 }
+      : current
+  ));
 }
 
 function statusDocuments(status: string) {
@@ -724,46 +823,49 @@ function upsertVaccinationRecord(db: WorkflowDb, booking: BookingRow): WorkflowD
   };
 }
 
-function createBookingRow(db: WorkflowDb, input: BookingCreateInput, sessionUserId: string): BookingRow {
-  const child = getOwnedChild(db, sessionUserId, input.childId);
-  if (!child) {
-    throw new Error("Child not found");
-  }
-
-  const vaccine = findVaccine(db, input.vaccineId, input.vaccineName);
-  const user = getUserById(db, sessionUserId);
-  if (!user) {
-    throw new Error("Authenticated user not found");
-  }
-  const center = findCenter(db, input.centerId, input.centerName);
+function createBookingRow(input: {
+  bookings: BookingRow[];
+  child: ChildRow;
+  vaccine: VaccineRow;
+  user: UserRow;
+  center: CenterRow;
+  date: string;
+  time: string;
+  centerAddress?: string;
+  centerCity?: string;
+  sessionSite?: string;
+  clientRequestKey?: string;
+}): BookingRow {
   const now = nowIso();
   const appointmentId = generateAppointmentId();
   const referenceId = generateReferenceId();
 
   return {
-    id: nextNumericId(db.bookings.map((row) => ({ id: row.id }))),
-    child_id: child.id,
-    child_name: child.name,
-    vaccine_id: input.vaccineId ? Number(input.vaccineId) || input.vaccineId : vaccine?.id || 0,
-    vaccine_name: input.vaccineName || vaccine?.name || "Routine Immunization",
-    center_id: input.centerId,
-    center_name: input.centerName || center?.name || "Vaccination Centre",
-    date: toIsoDate(input.date),
-    time: input.time,
+    id: nextNumericId(input.bookings.map((row) => ({ id: row.id }))),
+    child_id: input.child.id,
+    child_name: input.child.name,
+    vaccine_id: input.vaccine.id,
+    vaccine_name: input.vaccine.name,
+    center_id: String(input.center.id),
+    center_name: input.center.name,
+    date: input.date,
+    time: normalizeBookingTime(input.time),
     status: "booked",
     appointment_id: appointmentId,
     created_at: now,
     updated_at: now,
-    parent_name: user.name || "Parent / Guardian",
-    parent_phone: user.phone || "",
-    center_address: input.centerAddress || center?.address || "",
+    parent_name: input.user.name || "Parent / Guardian",
+    parent_phone: input.user.phone || "",
+    center_address: input.centerAddress || input.center.address || "",
     center_city: input.centerCity || "",
-    session_site: input.sessionSite || input.centerName || center?.name || "",
+    session_site: input.sessionSite || input.center.name || "",
     reference_id: referenceId,
     secret_code: generateSecretCode(referenceId),
-    child_dob: child.dob,
-    child_gender: child.gender,
-    language: user.language || "en",
+    child_dob: input.child.dob,
+    child_gender: input.child.gender,
+    language: input.user.language || "en",
+    client_request_key: input.clientRequestKey,
+    user_id: input.user.id,
   };
 }
 
@@ -784,14 +886,90 @@ export function getSharedBooking(id: string, sessionUserId?: string): SharedBook
   return booking ? toSharedBooking(booking) : null;
 }
 
-export function createSharedBooking(input: BookingCreateInput, sessionUserId: string): SharedBooking {
-  const db = readDb();
-  const booking = createBookingRow(db, input, sessionUserId);
-  const bookings = [...db.bookings, booking];
-  const slots = ensureSlotForBooking(db.slots, booking);
-  writeBookings(bookings);
-  writeSlots(slots);
-  return toSharedBooking(booking);
+export async function createSharedBooking(
+  input: BookingCreateInput,
+  sessionUserId: string,
+): Promise<{ booking: SharedBooking; replayed: boolean }> {
+  const repository = await getRepository();
+  return repository.transaction(async (tx: any) => {
+    const [users, children, vaccines, centers, bookings, slots] = await Promise.all([
+      tx.users.list(),
+      tx.children.list(),
+      tx.vaccines.list(),
+      tx.centers.list(),
+      tx.bookings.list(),
+      tx.slots.list(),
+    ]);
+
+    const child = children.find((row: ChildRow) => String(row.id) === String(input.childId) && String(row.user_id) === String(sessionUserId));
+    if (!child) {
+      throw new BookingWorkflowError("Child not found", 404, "CHILD_NOT_FOUND");
+    }
+
+    const user = users.find((row: UserRow) => String(row.id) === String(sessionUserId));
+    if (!user) {
+      throw new BookingWorkflowError("Authenticated user not found", 401, "USER_NOT_FOUND");
+    }
+
+    const vaccine = findVaccine({ users, children, vaccines, vaccineRecords: [], centers, bookings, slots }, input.vaccineId, input.vaccineName);
+    if (!vaccine) {
+      throw new BookingWorkflowError("Vaccine not found", 400, "VACCINE_NOT_FOUND");
+    }
+
+    const center = centers.find((row: CenterRow) => String(row.id) === String(input.centerId));
+    if (!center) {
+      throw new BookingWorkflowError("Vaccination centre not found", 400, "CENTER_NOT_FOUND");
+    }
+
+    const bookingDate = assertBookingDate(input.date);
+    const normalizedTime = normalizeBookingTime(input.time);
+    const duplicate = bookings.find((row: BookingRow) => (
+      String(row.user_id) === String(sessionUserId)
+      && String(row.child_id) === String(child.id)
+      && String(row.vaccine_id) === String(vaccine.id)
+      && row.date === bookingDate
+      && normalizeBookingTime(row.time) === normalizedTime
+      && isActiveBookingStatus(row.status)
+    ));
+    if (duplicate) {
+      if (input.clientRequestKey && duplicate.client_request_key === input.clientRequestKey) {
+        return { booking: toSharedBooking(duplicate), replayed: true };
+      }
+      throw new BookingWorkflowError("An active booking already exists for this child and slot", 409, "DUPLICATE_ACTIVE_BOOKING");
+    }
+
+    if (input.clientRequestKey) {
+      const replay = bookings.find((row: BookingRow) => (
+        String(row.user_id) === String(sessionUserId)
+        && row.client_request_key === input.clientRequestKey
+        && isActiveBookingStatus(row.status)
+      ));
+      if (replay) {
+        throw new BookingWorkflowError("This idempotency key was already used for a different booking request", 409, "IDEMPOTENCY_KEY_REUSED");
+      }
+    }
+
+    const slotKey = buildSlotKey(String(center.id), bookingDate, normalizedTime);
+    const updatedSlots = reserveSlotOrThrow(slotKey, undefined, slots);
+    await tx.slots.replaceAll(updatedSlots);
+
+    const booking = createBookingRow({
+      bookings,
+      child,
+      vaccine,
+      user,
+      center,
+      date: bookingDate,
+      time: normalizedTime,
+      centerAddress: input.centerAddress,
+      centerCity: input.centerCity,
+      sessionSite: input.sessionSite,
+      clientRequestKey: input.clientRequestKey,
+    });
+
+    await tx.bookings.insert(booking);
+    return { booking: toSharedBooking(booking), replayed: false };
+  });
 }
 
 export function cancelSharedBooking(id: string, input: BookingCancelInput = {}, sessionUserId?: string): SharedBooking {
@@ -825,76 +1003,111 @@ export function cancelSharedBooking(id: string, input: BookingCancelInput = {}, 
   return toSharedBooking(updated);
 }
 
-export function rescheduleSharedBooking(id: string, input: BookingRescheduleInput, sessionUserId?: string) {
-  const db = readDb();
-  const bookings = [...db.bookings];
-  const bookingIndex = getBookingIndex(bookings, id);
-  if (bookingIndex < 0) {
-    throw new Error("Appointment not found");
-  }
+export async function rescheduleSharedBooking(id: string, input: BookingRescheduleInput, sessionUserId?: string) {
+  const repository = await getRepository();
+  return repository.transaction(async (tx: any) => {
+    const [users, children, centers, bookings, slots] = await Promise.all([
+      tx.users.list(),
+      tx.children.list(),
+      tx.centers.list(),
+      tx.bookings.list(),
+      tx.slots.list(),
+    ]);
 
-  const existing = bookings[bookingIndex];
-  if (sessionUserId && !getOwnedChild(db, sessionUserId, String(existing.child_id))) {
-    throw new Error("Appointment not found");
-  }
-  if (!["booked", "pending", "checked_in"].includes(existing.status)) {
-    throw new Error(`Cannot reschedule appointment with status '${existing.status}'.`);
-  }
+    const bookingIndex = getBookingIndex(bookings, id);
+    if (bookingIndex < 0) {
+      throw new BookingWorkflowError("Appointment not found", 404, "BOOKING_NOT_FOUND");
+    }
 
-  const referenceId = generateReferenceId();
-  const newAppointmentId = generateAppointmentId();
-  const now = nowIso();
+    const existing = bookings[bookingIndex];
+    if (sessionUserId) {
+      const ownedChild = children.find((child: ChildRow) => String(child.id) === String(existing.child_id) && String(child.user_id) === String(sessionUserId));
+      if (!ownedChild) {
+        throw new BookingWorkflowError("Appointment not found", 404, "BOOKING_NOT_FOUND");
+      }
+    }
+    if (!["booked", "pending", "checked_in"].includes(existing.status)) {
+      throw new BookingWorkflowError(`Cannot reschedule appointment with status '${existing.status}'.`, 409, "INVALID_RESCHEDULE_STATUS");
+    }
 
-  const original: BookingRow = {
-    ...existing,
-    status: "rescheduled",
-    doctor_remarks: input.remarks || existing.doctor_remarks,
-    rescheduled_at: now,
-    rescheduled_to_appointment_id: newAppointmentId,
-    updated_at: now,
-  };
+    const bookingDate = assertBookingDate(input.newDate);
+    const nextCenterId = String(input.newCenterId || existing.center_id);
+    const center = centers.find((row: CenterRow) => String(row.id) === nextCenterId);
+    if (!center) {
+      throw new BookingWorkflowError("Vaccination centre not found", 400, "CENTER_NOT_FOUND");
+    }
 
-  const replacement: BookingRow = {
-    ...existing,
-    id: nextNumericId(bookings.map((row) => ({ id: row.id }))),
-    appointment_id: newAppointmentId,
-    date: toIsoDate(input.newDate),
-    time: input.newTime,
-    status: "booked",
-    created_at: now,
-    updated_at: now,
-    reference_id: referenceId,
-    secret_code: generateSecretCode(referenceId),
-    center_id: input.newCenterId || existing.center_id,
-    center_name: input.newCenterName || existing.center_name,
-    center_address: input.newCenterAddress || existing.center_address,
-    center_city: input.newCenterCity || existing.center_city,
-    session_site: input.newSessionSite || existing.session_site,
-    rescheduled_from_appointment_id: existing.appointment_id,
-    rescheduled_to_appointment_id: undefined,
-    rescheduled_at: undefined,
-    checked_in_at: undefined,
-    vaccinated_at: undefined,
-    completed_at: undefined,
-    cancelled_at: undefined,
-    cancel_reason: undefined,
-    batch_number: undefined,
-    notes: undefined,
-  };
+    const normalizedTime = normalizeBookingTime(input.newTime);
+    const conflicting = bookings.find((row: BookingRow) => (
+      row.appointment_id !== existing.appointment_id
+      && String(row.user_id) === String(existing.user_id)
+      && String(row.child_id) === String(existing.child_id)
+      && String(row.vaccine_id) === String(existing.vaccine_id)
+      && row.date === bookingDate
+      && normalizeBookingTime(row.time) === normalizedTime
+      && isActiveBookingStatus(row.status)
+    ));
+    if (conflicting) {
+      throw new BookingWorkflowError("An active booking already exists for this child and slot", 409, "DUPLICATE_ACTIVE_BOOKING");
+    }
 
-  bookings[bookingIndex] = original;
-  bookings.push(replacement);
+    const referenceId = generateReferenceId();
+    const newAppointmentId = generateAppointmentId();
+    const now = nowIso();
 
-  writeBookings(bookings);
+    const original: BookingRow = {
+      ...existing,
+      status: "rescheduled",
+      doctor_remarks: input.remarks || existing.doctor_remarks,
+      rescheduled_at: now,
+      rescheduled_to_appointment_id: newAppointmentId,
+      updated_at: now,
+    };
 
-  let slots = releaseSlotForBooking(db.slots, existing);
-  slots = ensureSlotForBooking(slots, replacement);
-  writeSlots(slots);
+    const replacement: BookingRow = {
+      ...existing,
+      id: nextNumericId(bookings.map((row: BookingRow) => ({ id: row.id }))),
+      appointment_id: newAppointmentId,
+      date: bookingDate,
+      time: normalizedTime,
+      status: "booked",
+      created_at: now,
+      updated_at: now,
+      reference_id: referenceId,
+      secret_code: generateSecretCode(referenceId),
+      center_id: nextCenterId,
+      center_name: input.newCenterName || center.name,
+      center_address: input.newCenterAddress || existing.center_address,
+      center_city: input.newCenterCity || existing.center_city,
+      session_site: input.newSessionSite || existing.session_site,
+      rescheduled_from_appointment_id: existing.appointment_id,
+      rescheduled_to_appointment_id: undefined,
+      rescheduled_at: undefined,
+      checked_in_at: undefined,
+      vaccinated_at: undefined,
+      completed_at: undefined,
+      cancelled_at: undefined,
+      cancel_reason: undefined,
+      batch_number: undefined,
+      notes: undefined,
+      client_request_key: undefined,
+    };
 
-  return {
-    original: toSharedBooking(original),
-    replacement: toSharedBooking(replacement),
-  };
+    let updatedSlots = releaseSlotForBooking(slots, existing);
+    updatedSlots = reserveSlotOrThrow(buildSlotKey(nextCenterId, bookingDate, normalizedTime), undefined, updatedSlots);
+
+    const nextBookings = [...bookings];
+    nextBookings[bookingIndex] = original;
+    nextBookings.push(replacement);
+
+    await tx.slots.replaceAll(updatedSlots);
+    await tx.bookings.replaceAll(nextBookings);
+
+    return {
+      original: toSharedBooking(original),
+      replacement: toSharedBooking(replacement),
+    };
+  });
 }
 
 export function updateSharedBookingStatus(id: string, input: BookingStatusInput): SharedBooking {

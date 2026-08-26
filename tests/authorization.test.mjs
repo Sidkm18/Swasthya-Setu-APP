@@ -19,6 +19,10 @@ await harness.reset({
   "vaccine_records.json": [
     { id: 1, child_id: 22, vaccine_id: 1, vaccine_name: "BCG", completed_date: "2025-01-05", center_name: "Center 2", notes: null, created_at: "2026-01-01T00:00:00.000Z" },
   ],
+  "centers.json": [
+    { id: "center-1", name: "Center 1", address: "Address 1", type: "phc", is_free: true, cost: "Free", phone: "1111111111", vaccines_available: "BCG, DPT (1st dose)", lat: 19.07, lng: 72.88, open_hours: "9 AM - 5 PM", pincode: "400001", distance: "1.0 km" },
+    { id: "center-2", name: "Center 2", address: "Address 2", type: "phc", is_free: true, cost: "Free", phone: "2222222222", vaccines_available: "BCG, DPT (1st dose)", lat: 18.52, lng: 73.85, open_hours: "9 AM - 5 PM", pincode: "411001", distance: "1.5 km" },
+  ],
   "bookings.json": [
     {
       id: 1,
@@ -70,6 +74,11 @@ await harness.reset({
       child_gender: "male",
       language: "en",
     },
+  ],
+  "slots.json": [
+    { id: "slot-user-1", center_id: "center-1", center_name: "Center 1", date: "2026-08-30", start_time: "09:00 AM", end_time: "10:00 AM", capacity: 5, booked: 1, created_at: "2026-08-26T10:00:00.000Z" },
+    { id: "slot-user-2", center_id: "center-2", center_name: "Center 2", date: "2026-08-31", start_time: "11:00 AM", end_time: "12:00 PM", capacity: 5, booked: 1, created_at: "2026-08-26T11:00:00.000Z" },
+    { id: "slot-user-2-new", center_id: "center-2", center_name: "Center 2", date: "2026-09-01", start_time: "01:00 PM", end_time: "02:00 PM", capacity: 5, booked: 0, created_at: "2026-08-26T12:00:00.000Z" },
   ],
   "conversations.json": [],
   "messages.json": [],
