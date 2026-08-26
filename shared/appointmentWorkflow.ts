@@ -1,6 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
 import { getDataFilePath } from "./runtimeData.js";
+import { readJsonArray as sharedReadJsonArray, writeJsonAtomicSync } from "./jsonStore.js";
 
 export type UserRow = {
   id: number;
@@ -330,31 +329,12 @@ const portalUsers: PortalUser[] = [
   },
 ];
 
-function ensureJsonFile(filePath: string, initialValue: unknown[] = []): void {
-  const parentDir = path.dirname(filePath);
-  if (!existsSync(parentDir)) {
-    mkdirSync(parentDir, { recursive: true });
-  }
-  if (!existsSync(filePath)) {
-    writeFileSync(filePath, JSON.stringify(initialValue, null, 2), "utf8");
-  }
-}
-
 function readJsonArray<T>(filePath: string): T[] {
-  ensureJsonFile(filePath);
-  const raw = readFileSync(filePath, "utf8").trim();
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as T[]) : [];
-  } catch {
-    return [];
-  }
+  return sharedReadJsonArray(filePath) as T[];
 }
 
 function writeJsonArray(filePath: string, rows: unknown[]): void {
-  ensureJsonFile(filePath);
-  writeFileSync(filePath, JSON.stringify(rows, null, 2), "utf8");
+  writeJsonAtomicSync(filePath, rows);
 }
 
 function readDb(): WorkflowDb {

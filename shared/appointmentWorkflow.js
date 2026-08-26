@@ -1,7 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
 import { getDataFilePath } from "./runtimeData.js";
-import { writeJsonAtomicSync } from "./jsonStore.js";
+import { readJsonArray as sharedReadJsonArray, writeJsonAtomicSync } from "./jsonStore.js";
 const tableFiles = {
     users: getDataFilePath("users.json"),
     children: getDataFilePath("children.json"),
@@ -38,30 +36,10 @@ const portalUsers = [
         password: "admin123",
     },
 ];
-function ensureJsonFile(filePath, initialValue = []) {
-    const parentDir = path.dirname(filePath);
-    if (!existsSync(parentDir)) {
-        mkdirSync(parentDir, { recursive: true });
-    }
-    if (!existsSync(filePath)) {
-        writeFileSync(filePath, JSON.stringify(initialValue, null, 2), "utf8");
-    }
-}
 function readJsonArray(filePath) {
-    ensureJsonFile(filePath);
-    const raw = readFileSync(filePath, "utf8").trim();
-    if (!raw)
-        return [];
-    try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    }
-    catch {
-        return [];
-    }
+    return sharedReadJsonArray(filePath);
 }
 function writeJsonArray(filePath, rows) {
-    ensureJsonFile(filePath);
     writeJsonAtomicSync(filePath, rows);
 }
 function readDb() {

@@ -1,8 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { cancelSharedBooking, createSharedBooking, getOwnedChild, getOwnedChildren, getSharedBooking, listSharedBookings, rescheduleSharedBooking, } from "../shared/appointmentWorkflow.js";
 import { fetchHardwareMiddlewareInfo, getHardwareMiddlewareConfig, lookupHardwareContainerPin, } from "../shared/hardwareMiddleware.js";
 import { getDataFilePath } from "../shared/runtimeData.js";
-import { writeJsonAtomicSync } from "../shared/jsonStore.js";
+import { readJsonArray as sharedReadJsonArray, writeJsonAtomicSync } from "../shared/jsonStore.js";
 import { clearSessionCookie, createSessionToken, getRequestSession, isDemoMode, setSessionCookie } from "../shared/authSession.js";
 import { consumeDemoAuthRateLimit, requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
 import { getProvenance, ingestSensorReading, listDeviceReadings, listIntegrityDashboard, runDemoScenario, verifyProvenance, verifyVial } from "../shared/integrityEngine.js";
@@ -25,18 +24,7 @@ function getSarvamTtsSpeaker() { return process.env.SARVAM_TTS_SPEAKER || "priya
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 function readJsonArray(filePath) {
-    if (!existsSync(filePath))
-        return [];
-    const raw = readFileSync(filePath, "utf8").trim();
-    if (!raw)
-        return [];
-    try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    }
-    catch {
-        return [];
-    }
+    return sharedReadJsonArray(filePath);
 }
 function writeJsonArray(filePath, rows) {
     writeJsonAtomicSync(filePath, rows);
@@ -629,7 +617,7 @@ export async function handleApiRequest(req, res) {
             const clientKey = req.headers?.["x-forwarded-for"]?.split(",")[0]?.trim() || req.headers?.["x-real-ip"] || "local";
             const limit = consumeDemoAuthRateLimit("verify", clientKey);
             if (!limit.allowed) { res.setHeader("Retry-After", String(limit.retryAfterSeconds)); sendJson(res, { error: "Too many demo OTP attempts" }, 429); return; }
-            const result = verifyDemoOtp(await parseBody(req));
+            const result = await verifyDemoOtp(await parseBody(req));
             setSessionCookie(res, result.token);
             sendJson(res, { user: result.user, demo: true });
         }

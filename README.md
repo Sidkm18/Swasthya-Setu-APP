@@ -7,9 +7,10 @@ Standalone parent-facing Rakshak Setu web app, prepared for direct GitHub-to-Ver
 - `src/`: full app UI
 - `public/`: static assets and India health-facility data
 - `api/[...path].ts`: Vercel serverless API entry
-- `server/mockApiHandler.ts`: JSON-backed app API used by both local dev and Vercel
+- `server/mockApiHandler.ts`: app API source mirrored to the committed JavaScript runtime
 - `shared/`: shared booking and middleware logic
-- `data/`: bundled seed JSON database
+- `shared/db/`: SQLite repository and schema
+- `data/`: bundled seed JSON used only for bootstrap/reset
 - `lib/`: local `@workspace/api-client-react` package used by the app
 
 ## Local development
@@ -26,6 +27,14 @@ corepack pnpm install
 corepack pnpm dev
 ```
 
+Optional database commands:
+
+```bash
+corepack pnpm db:migrate
+corepack pnpm db:seed
+corepack pnpm db:reset
+```
+
 3. Open `http://localhost:3000`
 
 ## Vercel deployment
@@ -35,6 +44,8 @@ corepack pnpm dev
 3. Keep the project root as the repo root.
 4. Set these environment variables in Vercel if needed:
 
+- `DATABASE_URL` is required outside local/demo mode. The current durable adapter supports `sqlite:` and `file:` URLs.
+- `AUTH_SECRET` must be set to a stable random secret.
 - `GEMINI_API_KEY` for the optional AI assistant chat
 - `SARVAM_API_KEY` for voice TTS and STT
 - `SARVAM_STT_MODEL` (defaults to `saaras:v3`)
@@ -56,14 +67,16 @@ The repo is already configured with:
 
 ## Data behavior on Vercel
 
-The app seeds its JSON data from `data/` into the runtime environment automatically. This works for hosted demos and functional testing.
+The live runtime uses SQLite-backed repository storage. Local/demo mode seeds the database from `data/` only when the configured database is empty or when you run the reset script.
 
 Important:
 
-- local development writes into the repo-local runtime data
-- Vercel serverless instances use temporary runtime storage, so data changes are not guaranteed to persist forever across cold starts or new instances
+- local development defaults to `SQLITE_DATABASE_PATH=.runtime/sqlite/swasthya-setu.sqlite`
+- the tracked `data/*.json` files are bootstrap fixtures, not the live database
+- outside local/demo mode, startup fails fast unless `DATABASE_URL` is configured
+- a serverless temp filesystem is not treated as durable production storage
 
-For permanent production data, replace the JSON storage layer with a real database.
+The current deployment boundary is intentional: if you do not configure a durable database URL, the app does not claim production persistence.
 # Swasthya Setu Runtime and Integrity Notes
 
 ## Runtime source of truth
@@ -73,6 +86,7 @@ The current Vercel and local-development entry points execute the committed Java
 - `api/handler.js`
 - `server/mockApiHandler.js`
 - `shared/appointmentWorkflow.js`
+- `shared/db/sqliteRepository.js`
 - `shared/hardwareMiddleware.js`
 - `shared/runtimeData.js`
 

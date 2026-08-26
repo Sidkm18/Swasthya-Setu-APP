@@ -1,12 +1,23 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
-import { handleApiRequest } from "../server/mockApiHandler.js";
-import { createSessionToken } from "../shared/authSession.js";
-import { getDataFilePath } from "../shared/runtimeData.js";
+import { createRepositoryHarness } from "./helpers/repositoryHarness.mjs";
 
-const dataFiles = ["users.json", "children.json", "vaccine_records.json", "bookings.json"];
-const backups = new Map(dataFiles.map((file) => [file, readFileSync(getDataFilePath(file), "utf8")]));
+process.env.DEMO_MODE = "true";
+process.env.AUTH_SECRET = "task-1-test-secret";
+
+const harness = createRepositoryHarness("swasthya-onboarding-");
+await harness.reset({
+  "users.json": [
+    { id: 1, name: "Parent", phone: "", language: "en", notifications_enabled: true, created_at: "2026-01-01T00:00:00.000Z" },
+    { id: 2, name: "Second Parent", phone: "", language: "en", notifications_enabled: true, created_at: "2026-01-01T00:00:00.000Z" },
+  ],
+  "children.json": [],
+  "vaccine_records.json": [],
+  "bookings.json": [],
+});
+
+const { handleApiRequest } = await import("../server/mockApiHandler.js");
+const { createSessionToken } = await import("../shared/authSession.js");
 
 function request(method, url, body, cookie) {
   return new Promise(async (resolve, reject) => {
@@ -14,7 +25,6 @@ function request(method, url, body, cookie) {
     req.method = method;
     req.url = url;
     req.headers = cookie ? { cookie } : {};
-    const chunks = [];
     const res = {
       statusCode: 200,
       headers: {},
@@ -47,15 +57,6 @@ function cookieFor(userId) {
 }
 
 try {
-  const users = [
-    { id: 1, name: "Parent", phone: "", language: "en", notifications_enabled: true, created_at: "2026-01-01T00:00:00.000Z" },
-    { id: 2, name: "Second Parent", phone: "", language: "en", notifications_enabled: true, created_at: "2026-01-01T00:00:00.000Z" },
-  ];
-  writeJsonFile("users.json", users);
-  writeJsonFile("children.json", []);
-  writeJsonFile("vaccine_records.json", []);
-  writeJsonFile("bookings.json", []);
-
   const auth = await request("POST", "/api/auth/demo-session");
   assert.equal(auth.status, 200);
   const sessionCookie = auth.headers["Set-Cookie"].split(";", 1)[0];
@@ -113,9 +114,5 @@ try {
 
   console.log("onboarding auth regression tests passed");
 } finally {
-  for (const [file, contents] of backups) writeFileSync(getDataFilePath(file), contents, "utf8");
-}
-
-function writeJsonFile(file, value) {
-  writeFileSync(getDataFilePath(file), `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  harness.cleanup();
 }

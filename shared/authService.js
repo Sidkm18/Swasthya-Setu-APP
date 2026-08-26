@@ -1,20 +1,45 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { readJsonArray, writeJsonAtomicSync } from "./jsonStore.js";
-import { getDataFilePath } from "./runtimeData.js";
 import { createSessionToken, isDemoMode } from "./authSession.js";
 import { demoOtpRequestSchema, demoOtpVerifySchema, demoUserInputSchema } from "./authSchemas.js";
+import { getRepository } from "./runtimeData.js";
 
 const challenges = new Map();
-const usersFile = getDataFilePath("users.json");
 const ttl = () => Math.max(1, Math.min(Number(process.env.DEMO_OTP_TTL_MS || 300000), 600000));
 const maxAttempts = () => Math.max(1, Math.min(Number(process.env.DEMO_OTP_MAX_ATTEMPTS || 5), 10));
 const rateLimits = new Map();
 const rateWindow = () => Math.max(1000, Math.min(Number(process.env.DEMO_AUTH_RATE_LIMIT_WINDOW_MS || 60000), 3600000));
-const rateMax = (kind) => Math.max(1, Math.min(Number(process.env[kind === "request" ? "DEMO_AUTH_REQUEST_RATE_LIMIT" : "DEMO_AUTH_VERIFY_RATE_LIMIT"] || (kind === "request" ? 5 : 10)), 100));
+const rateMax = (kind) =>
+  Math.max(
+    1,
+    Math.min(
+      Number(
+        process.env[kind === "request" ? "DEMO_AUTH_REQUEST_RATE_LIMIT" : "DEMO_AUTH_VERIFY_RATE_LIMIT"] ||
+          (kind === "request" ? 5 : 10),
+      ),
+      100,
+    ),
+  );
 
-function requireDemo() { if (!isDemoMode()) throw new Error("Demo authentication is disabled"); }
-function hashOtp(otp, salt) { return createHash("sha256").update(`${salt}:${otp}`).digest("hex"); }
-function toProfile(row) { return { id: String(row.id), name: row.name, phone: row.phone, language: row.language || "en", notificationsEnabled: row.notifications_enabled !== false, createdAt: row.created_at || new Date().toISOString() }; }
+function requireDemo() {
+  if (!isDemoMode()) {
+    throw new Error("Demo authentication is disabled");
+  }
+}
+
+function hashOtp(otp, salt) {
+  return createHash("sha256").update(`${salt}:${otp}`).digest("hex");
+}
+
+function toProfile(row) {
+  return {
+    id: String(row.id),
+    name: row.name,
+    phone: row.phone,
+    language: row.language || "en",
+    notificationsEnabled: row.notifications_enabled !== false,
+    createdAt: row.created_at || new Date().toISOString(),
+  };
+}
 
 export function consumeDemoAuthRateLimit(kind, key) {
   requireDemo();
@@ -42,26 +67,44 @@ export function requestDemoOtp(input) {
   return { challengeId, demoOtp, expiresAt: new Date(expiresAt).toISOString() };
 }
 
-export function createDemoUser(input) {
+export async function createDemoUser(input) {
   requireDemo();
   const { name, phone } = demoUserInputSchema.parse(input);
-  const users = readJsonArray(usersFile);
-  const nextId = users.reduce((max, row) => Math.max(max, Number(row.id) || 0), 0) + 1;
-  const row = { id: nextId, name, phone, language: "en", notifications_enabled: true, created_at: new Date().toISOString() };
-  writeJsonAtomicSync(usersFile, [...users, row]);
-  return toProfile(row);
+  const repository = await getRepository();
+  return repository.transaction(async (tx) => {
+    const users = await tx.users.list();
+    const nextId = await tx.users.nextNumericId();
+    const row = {
+      id: nextId,
+      name,
+      phone,
+      language: "en",
+      notifications_enabled: true,
+      created_at: new Date().toISOString(),
+    };
+    await tx.users.insert(row);
+    return toProfile(row);
+  });
 }
 
-export function verifyDemoOtp(input) {
+export async function verifyDemoOtp(input) {
   requireDemo();
   const { challengeId, otp } = demoOtpVerifySchema.parse(input);
   const challenge = challenges.get(challengeId);
-  if (!challenge || challenge.expiresAt <= Date.now() || challenge.attempts >= maxAttempts()) throw new Error("OTP expired or invalid");
+  if (!challenge || challenge.expiresAt <= Date.now() || challenge.attempts >= maxAttempts()) {
+    throw new Error("OTP expired or invalid");
+  }
   challenge.attempts += 1;
   const actual = Buffer.from(hashOtp(otp, challenge.salt));
   const expected = Buffer.from(challenge.otpHash);
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw new Error("OTP expired or invalid");
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+    throw new Error("OTP expired or invalid");
+  }
   challenges.delete(challengeId);
-  const user = createDemoUser({ name: challenge.name, phone: challenge.phone, otp });
-  return { userId: user.id, token: createSessionToken({ userId: user.id, role: "parent" }), user };
+  const user = await createDemoUser({ name: challenge.name, phone: challenge.phone, otp });
+  return {
+    userId: user.id,
+    token: createSessionToken({ userId: user.id, role: "parent" }),
+    user,
+  };
 }

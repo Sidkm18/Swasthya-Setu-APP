@@ -1,45 +1,61 @@
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
-const DATA_FILES = [
-    "users.json",
-    "children.json",
-    "vaccines.json",
-    "vaccine_records.json",
-    "centers.json",
-    "bookings.json",
-    "slots.json",
-    "conversations.json",
-    "messages.json",
-    "integrity_batches.json",
-    "integrity_vials.json",
-    "integrity_devices.json",
-    "integrity_readings.json",
-    "integrity_anomalies.json",
-    "integrity_provenance.json",
-    "integrity_verifications.json",
-];
-const bundledDataDir = path.resolve(import.meta.dirname, "..", "data");
-const runtimeDataDir = process.env.VERCEL
-    ? path.join(tmpdir(), "rakshak-setu-data")
-    : bundledDataDir;
-let seeded = false;
-function ensureSeededData() {
-    if (seeded)
-        return;
-    if (!existsSync(runtimeDataDir)) {
-        mkdirSync(runtimeDataDir, { recursive: true });
-    }
-    for (const fileName of DATA_FILES) {
-        const runtimePath = path.join(runtimeDataDir, fileName);
-        const bundledPath = path.join(bundledDataDir, fileName);
-        if (!existsSync(runtimePath) && existsSync(bundledPath)) {
-            copyFileSync(bundledPath, runtimePath);
-        }
-    }
-    seeded = true;
+import { getBundledSeedDataDir, openRepository, repositorySeedFiles } from "./db/sqliteRepository.js";
+
+export const DATA_FILES = Object.freeze(Object.values(repositorySeedFiles));
+
+const bundledDataDir = getBundledSeedDataDir();
+let repositoryPromise = null;
+let repositorySync = null;
+
+function currentSeedDataDir() {
+  return path.resolve(process.env.SWASTHYA_SEED_DATA_DIR || bundledDataDir);
 }
+
+function shouldSeedRuntimeRepository(repository) {
+  return repository.config.demoMode || process.env.NODE_ENV === "test" || !process.env.DATABASE_URL;
+}
+
+export async function getRepository() {
+  if (!repositoryPromise) {
+    const repository = openRepository();
+    repositoryPromise = (async () => {
+      if (shouldSeedRuntimeRepository(repository)) {
+        await repository.seedIfEmpty();
+      } else {
+        await repository.initialize();
+      }
+      return repository;
+    })();
+  }
+  return repositoryPromise;
+}
+
+export function getRepositorySync() {
+  if (!repositorySync) {
+    const repository = openRepository();
+    if (shouldSeedRuntimeRepository(repository)) {
+      repository.seedIfEmptySync();
+    } else {
+      repository.initializeSync();
+    }
+    repositorySync = repository;
+  }
+  return repositorySync;
+}
+
+export function resetRepositoryCache() {
+  repositoryPromise = null;
+  repositorySync = null;
+}
+
+export function getBundledDataFilePath(fileName) {
+  return path.join(bundledDataDir, fileName);
+}
+
 export function getDataFilePath(fileName) {
-    ensureSeededData();
-    return path.join(runtimeDataDir, fileName);
+  return path.join(currentSeedDataDir(), fileName);
+}
+
+export function getSeedDataDir() {
+  return currentSeedDataDir();
 }

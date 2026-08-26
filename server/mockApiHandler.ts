@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   cancelSharedBooking,
   createSharedBooking,
@@ -14,6 +13,7 @@ import {
   lookupHardwareContainerPin,
 } from "../shared/hardwareMiddleware.js";
 import { getDataFilePath } from "../shared/runtimeData.js";
+import { readJsonArray as sharedReadJsonArray, writeJsonAtomicSync } from "../shared/jsonStore.js";
 import { clearSessionCookie, createSessionToken, getRequestSession, isDemoMode, setSessionCookie } from "../shared/authSession.js";
 import { consumeDemoAuthRateLimit, requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
 
@@ -137,19 +137,11 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim();
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 function readJsonArray<T>(filePath: string): T[] {
-  if (!existsSync(filePath)) return [];
-  const raw = readFileSync(filePath, "utf8").trim();
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as T[]) : [];
-  } catch {
-    return [];
-  }
+  return sharedReadJsonArray(filePath) as T[];
 }
 
 function writeJsonArray(filePath: string, rows: unknown[]): void {
-  writeFileSync(filePath, JSON.stringify(rows, null, 2), "utf8");
+  writeJsonAtomicSync(filePath, rows);
 }
 
 function readDb(): Db {
@@ -893,7 +885,7 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
       const clientKey = (typeof forwarded === "string" ? forwarded.split(",")[0]?.trim() : undefined) || (typeof req.headers?.["x-real-ip"] === "string" ? req.headers["x-real-ip"] as string : undefined) || "local";
       const limit = consumeDemoAuthRateLimit("verify", clientKey);
       if (!limit.allowed) { res.setHeader("Retry-After", String(limit.retryAfterSeconds)); sendJson(res, { error: "Too many demo OTP attempts" }, 429); return; }
-      const result = verifyDemoOtp(await parseBody(req) as { challengeId: string; otp: string }); setSessionCookie(res, result.token); sendJson(res, { user: result.user, demo: true });
+      const result = await verifyDemoOtp(await parseBody(req) as { challengeId: string; otp: string }); setSessionCookie(res, result.token); sendJson(res, { user: result.user, demo: true });
     }
     catch (error) { sendJson(res, { error: error instanceof Error ? error.message : "Invalid demo OTP" }, 400); }
     return;

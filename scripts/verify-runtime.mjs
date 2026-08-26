@@ -4,6 +4,7 @@ const runtimeFiles = [
   "api/handler.js",
   "server/mockApiHandler.js",
   "shared/appointmentWorkflow.js",
+  "shared/db/sqliteRepository.js",
   "shared/hardwareMiddleware.js",
   "shared/runtimeData.js",
 ];
