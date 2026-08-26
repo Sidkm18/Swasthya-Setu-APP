@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquareText, Sparkles } from 'lucide-react';
+import { MessageSquareText } from 'lucide-react';
 
 import SwasthyaSewaChatPanel from '@/components/SwasthyaSewaChatPanel';
 import { SwasthyaSewaAvatar } from '@/components/SwasthyaSewaGuide';
@@ -23,16 +23,16 @@ export default function GlobalAssistantDrawer({
         <button
           type="button"
           onClick={() => onOpenChange(true)}
-          className="pointer-events-auto hidden items-center gap-3 rounded-[24px] bg-white px-3 py-2 shadow-xl shadow-slate-900/10 ring-1 ring-slate-200 transition-transform hover:scale-[1.01] sm:flex"
+          className="pointer-events-auto hidden items-center gap-3 rounded-lg bg-white px-3 py-2 shadow-xl shadow-slate-900/10 ring-1 ring-slate-200 transition-transform hover:scale-[1.01] sm:flex"
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-[18px] bg-slate-50 p-1.5">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-50 p-1.5">
             <SwasthyaSewaAvatar />
           </div>
           <div className="text-left">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">AI Care</p>
             <p className="text-sm font-semibold text-slate-700">Chat with Swasthya Sewa</p>
           </div>
-          <div className="flex h-11 w-11 items-center justify-center rounded-[18px] bg-gradient-to-br from-[#6c63ff] to-[#3ab8ff] text-white shadow-lg shadow-primary/20">
+          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
             <MessageSquareText size={18} />
           </div>
         </button>
@@ -40,9 +40,9 @@ export default function GlobalAssistantDrawer({
         <button
           type="button"
           onClick={() => onOpenChange(true)}
-          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-[20px] bg-gradient-to-br from-[#6c63ff] to-[#3ab8ff] text-white shadow-xl shadow-primary/30 transition-transform hover:scale-[1.03] sm:hidden"
+          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-lg bg-primary text-white shadow-sm transition-transform hover:scale-[1.03] sm:hidden"
         >
-          <Sparkles size={22} />
+          <MessageSquareText size={20} /><span className="text-xs font-semibold">Help</span>
         </button>
       </div>
 

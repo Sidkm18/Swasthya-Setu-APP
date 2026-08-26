@@ -10,8 +10,8 @@ const articles = [
     iconBg: 'bg-amber-100',
     tag: 'Post-Vaccine Care',
     tagColor: 'bg-amber-50 text-amber-700 border-amber-200',
-    desc: 'Mild fever (up to 38.5°C) is normal after vaccination. Use a cool, damp cloth on the forehead. Give paracetamol in the correct weight-based dose. Ensure the child drinks plenty of fluids.',
-    extra: 'Visit a doctor if fever exceeds 39°C, lasts more than 2 days, or if your child seems unusually drowsy or has trouble breathing.',
+    desc: 'Mild fever (up to 38.5Â°C) is normal after vaccination. Use a cool, damp cloth on the forehead. Give paracetamol in the correct weight-based dose. Ensure the child drinks plenty of fluids.',
+    extra: 'Visit a doctor if fever exceeds 39Â°C, lasts more than 2 days, or if your child seems unusually drowsy or has trouble breathing.',
   },
   {
     title: 'Importance of Polio Drops',
@@ -24,7 +24,7 @@ const articles = [
     extra: 'Always participate in Pulse Polio campaigns. Even vaccinated children should receive OPV drops during national immunization days.',
   },
   {
-    title: 'Nutrition for 6–12 Months',
+    title: 'Nutrition for 6â€“12 Months',
     icon: Baby,
     iconColor: 'text-green-600',
     iconBg: 'bg-green-100',
@@ -41,7 +41,7 @@ const articles = [
     tag: 'Side Effect',
     tagColor: 'bg-violet-50 text-violet-700 border-violet-200',
     desc: 'Redness, swelling, or a lump at the injection site is very common and normal. Apply a cold compress for 15 minutes every few hours. Do NOT massage the area.',
-    extra: 'The swelling usually subsides within 3–5 days. BCG vaccine may leave a small scar — this is expected and indicates the vaccine worked.',
+    extra: 'The swelling usually subsides within 3â€“5 days. BCG vaccine may leave a small scar â€” this is expected and indicates the vaccine worked.',
   },
   {
     title: 'When to Visit a Doctor',
@@ -50,7 +50,7 @@ const articles = [
     iconBg: 'bg-red-100',
     tag: 'Emergency Signs',
     tagColor: 'bg-red-50 text-red-700 border-red-200',
-    desc: 'Seek medical attention immediately if: fever exceeds 39°C, child is unusually limp, cries continuously for >3 hours, has difficulty breathing, or has a seizure.',
+    desc: 'Seek medical attention immediately if: fever exceeds 39Â°C, child is unusually limp, cries continuously for >3 hours, has difficulty breathing, or has a seizure.',
     extra: 'Call 108 or go to the nearest emergency center if you observe any of the above after vaccination.',
   },
   {
@@ -68,13 +68,11 @@ const articles = [
 const NurseIllus = () => (
   <svg viewBox="0 0 64 72" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
     <defs>
-      <radialGradient id="nface" cx="38%" cy="32%" r="62%"><stop offset="0%" stopColor="#FEF3C7"/><stop offset="60%" stopColor="#FBBF24"/><stop offset="100%" stopColor="#D97706"/></radialGradient>
-      <radialGradient id="nbody" cx="50%" cy="28%" r="65%"><stop offset="0%" stopColor="#34D399"/><stop offset="100%" stopColor="#059669"/></radialGradient>
       <filter id="nsh"><feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="rgba(0,0,0,0.18)"/></filter>
     </defs>
     {/* Book (held in left hand) */}
     <rect x="2" y="30" width="22" height="28" rx="4" fill="#3B82F6" filter="url(#nsh)"/>
-    <rect x="2" y="30" width="22" height="28" rx="4" fill="url(#nbody)" opacity="0.15"/>
+    <rect x="2" y="30" width="22" height="28" rx="4" fill="#059669" opacity="0.15"/>
     <rect x="2" y="30" width="4" height="28" rx="2" fill="#1D4ED8"/>
     <rect x="8" y="36" width="12" height="2" rx="1" fill="white" opacity="0.7"/>
     <rect x="8" y="41" width="10" height="2" rx="1" fill="white" opacity="0.5"/>
@@ -83,8 +81,8 @@ const NurseIllus = () => (
     {/* Cross on book */}
     <rect x="10" y="32" width="6" height="2" rx="1" fill="white"/><rect x="12" y="30.5" width="2" height="5" rx="1" fill="white"/>
     {/* Body (uniform) */}
-    <ellipse cx="40" cy="62" rx="18" ry="9" fill="url(#nbody)" filter="url(#nsh)"/>
-    <ellipse cx="40" cy="58" rx="16" ry="8" fill="url(#nbody)"/>
+    <ellipse cx="40" cy="62" rx="18" ry="9" fill="#059669" filter="url(#nsh)"/>
+    <ellipse cx="40" cy="58" rx="16" ry="8" fill="#059669"/>
     <ellipse cx="32" cy="52" rx="6" ry="3" fill="rgba(255,255,255,0.22)" transform="rotate(-15 32 52)"/>
     {/* ID badge */}
     <rect x="36" y="55" width="16" height="10" rx="2" fill="white"/>
@@ -97,7 +95,7 @@ const NurseIllus = () => (
     {/* Neck */}
     <rect x="36" y="44" width="8" height="7" rx="3" fill="#F59E0B"/>
     {/* Head */}
-    <ellipse cx="40" cy="37" rx="14" ry="14" fill="url(#nface)" filter="url(#nsh)"/>
+    <ellipse cx="40" cy="37" rx="14" ry="14" fill="#D97706" filter="url(#nsh)"/>
     <ellipse cx="35" cy="30" rx="6" ry="3.5" fill="rgba(255,255,255,0.26)" transform="rotate(-20 35 30)"/>
     {/* Hair + nurse cap */}
     <ellipse cx="40" cy="26" rx="14" ry="7" fill="#92400E"/>
@@ -185,7 +183,7 @@ export default function Guidance() {
               <p className="text-sm font-bold text-primary">Need personalized advice?</p>
               <p className="text-xs text-muted-foreground">Ask the AI Health Assistant</p>
             </div>
-            <span className="text-xs font-bold text-primary">Ask →</span>
+            <span className="text-xs font-bold text-primary">Ask â†’</span>
           </div>
         </Link>
       </div>

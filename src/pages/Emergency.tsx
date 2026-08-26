@@ -53,8 +53,6 @@ function GuideSheet({ title, steps, onClose, callLabel }: { title: string; steps
 const EmergencyIllus = () => (
   <svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
     <defs>
-      <radialGradient id="eface" cx="38%" cy="32%" r="62%"><stop offset="0%" stopColor="#FEF3C7"/><stop offset="60%" stopColor="#FBBF24"/><stop offset="100%" stopColor="#D97706"/></radialGradient>
-      <radialGradient id="ebody" cx="50%" cy="28%" r="65%"><stop offset="0%" stopColor="#F9FAFB"/><stop offset="100%" stopColor="#E5E7EB"/></radialGradient>
       <filter id="esh"><feDropShadow dx="0" dy="3" stdDeviation="3.5" floodColor="rgba(0,0,0,0.2)"/></filter>
     </defs>
     <rect x="30" y="32" width="38" height="22" rx="5" fill="white" filter="url(#esh)"/>
@@ -67,14 +65,14 @@ const EmergencyIllus = () => (
     <rect x="48" y="34" width="6" height="2" rx="1" fill="white"/><rect x="50" y="32.5" width="2" height="5" rx="1" fill="white"/>
     <circle cx="60" cy="32" r="3.5" fill="#EF4444" filter="url(#esh)"/>
     <circle cx="60" cy="32" r="6" fill="none" stroke="#FCA5A5" strokeWidth="1.5" opacity="0.5"/>
-    <ellipse cx="22" cy="62" rx="14" ry="8" fill="url(#ebody)" filter="url(#esh)"/>
-    <ellipse cx="22" cy="58" rx="12" ry="6.5" fill="url(#ebody)"/>
+    <ellipse cx="22" cy="62" rx="14" ry="8" fill="#E5E7EB" filter="url(#esh)"/>
+    <ellipse cx="22" cy="58" rx="12" ry="6.5" fill="#E5E7EB"/>
     <ellipse cx="14" cy="50" rx="3.5" ry="8" fill="#F59E0B" transform="rotate(25 14 50)"/>
     <ellipse cx="32" cy="50" rx="3.5" ry="8" fill="#F59E0B" transform="rotate(-25 32 50)"/>
     <rect x="18" y="44" width="8" height="6" rx="3" fill="#F59E0B"/>
     <path d="M17 53 Q11 60 16 64" stroke="#6B7280" strokeWidth="1.8" fill="none" strokeLinecap="round"/>
     <circle cx="16" cy="64" r="3" fill="#7C3AED"/>
-    <ellipse cx="22" cy="36" rx="13" ry="13" fill="url(#eface)" filter="url(#esh)"/>
+    <ellipse cx="22" cy="36" rx="13" ry="13" fill="#D97706" filter="url(#esh)"/>
     <ellipse cx="17" cy="30" rx="5.5" ry="3.5" fill="rgba(255,255,255,0.26)" transform="rotate(-20 17 30)"/>
     <ellipse cx="22" cy="26" rx="13" ry="6.5" fill="#92400E"/>
     <ellipse cx="10" cy="36" rx="3.5" ry="7" fill="#92400E"/>
@@ -100,37 +98,37 @@ export default function Emergency() {
 
   const GUIDES = {
     bite: {
-      title: `🐕 ${t('dogAnimalBite')}`,
+      title: `ðŸ• ${t('dogAnimalBite')}`,
       steps: [
         t('biteStep1') || 'Wash the wound immediately with soap and water for at least 15 minutes under running water.',
         t('biteStep2') || 'Apply an antiseptic like povidone-iodine or alcohol to the wound.',
-        t('biteStep3') || 'Do NOT bandage the wound tightly — let it breathe.',
+        t('biteStep3') || 'Do NOT bandage the wound tightly â€” let it breathe.',
         t('biteStep4') || 'Go to the nearest PHC or hospital IMMEDIATELY for anti-rabies vaccination.',
-        t('biteStep5') || 'Complete all doses of the anti-rabies vaccine (Day 0, 3, 7, 14, 28) — never skip.',
+        t('biteStep5') || 'Complete all doses of the anti-rabies vaccine (Day 0, 3, 7, 14, 28) â€” never skip.',
         t('biteStep6') || 'Call 108 if the bleeding is severe or the animal is wild / unknown.',
       ],
     },
     injury: {
-      title: `🩹 ${t('injuryWound')}`,
+      title: `ðŸ©¹ ${t('injuryWound')}`,
       steps: [
-        t('injStep1') || 'Apply firm pressure with a clean cloth to stop bleeding. Hold for 10–15 minutes.',
+        t('injStep1') || 'Apply firm pressure with a clean cloth to stop bleeding. Hold for 10â€“15 minutes.',
         t('injStep2') || 'If the wound is deep or gaping, do NOT try to close it yourself.',
         t('injStep3') || 'Elevate the injured limb above heart level to reduce bleeding.',
-        t('injStep4') || 'Check your tetanus vaccination status — get a TT shot if due.',
+        t('injStep4') || 'Check your tetanus vaccination status â€” get a TT shot if due.',
         t('injStep5') || 'Clean the wound with saline solution or clean water.',
         t('injStep6') || 'Go to the nearest PHC / hospital immediately for tetanus shot and wound care.',
         t('injStep7') || 'Call 108 if there is heavy bleeding, bone exposure, or loss of consciousness.',
       ],
     },
     fever: {
-      title: `🌡️ ${t('highFeverChild')}`,
+      title: `ðŸŒ¡ï¸ ${t('highFeverChild')}`,
       steps: [
-        t('fevStep1') || 'Check temperature: Fever is ≥ 38°C (100.4°F). Use a digital thermometer.',
+        t('fevStep1') || 'Check temperature: Fever is â‰¥ 38Â°C (100.4Â°F). Use a digital thermometer.',
         t('fevStep2') || 'Give age-appropriate paracetamol (Crocin/Calpol) as per weight-based dose.',
-        t('fevStep3') || 'Keep the child hydrated — ORS, coconut water, or plain water.',
+        t('fevStep3') || 'Keep the child hydrated â€” ORS, coconut water, or plain water.',
         t('fevStep4') || 'Sponge the child with lukewarm (not cold) water on forehead and armpits.',
-        t('fevStep5') || 'Remove extra clothes — dress in a single layer of cotton.',
-        t('fevStep6') || 'If fever > 39.5°C, febrile seizures, rash, stiff neck — call 108 immediately.',
+        t('fevStep5') || 'Remove extra clothes â€” dress in a single layer of cotton.',
+        t('fevStep6') || 'If fever > 39.5Â°C, febrile seizures, rash, stiff neck â€” call 108 immediately.',
         t('fevStep7') || 'Do NOT give aspirin to children under 16.',
       ],
     },
@@ -233,9 +231,9 @@ export default function Emergency() {
           <p className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2 px-0.5">{t('firstAidGuides')}</p>
           <div className="space-y-2">
             {[
-              { key: 'bite' as const, icon: '🐕', title: t('dogAnimalBite'), sub: t('animalBiteSub'), bg: 'bg-orange-500', lightBg: 'bg-orange-50 dark:bg-orange-950/30', border: 'border-orange-200 dark:border-orange-800' },
-              { key: 'injury' as const, icon: '🩹', title: t('injuryWound'), sub: t('injurySub'), bg: 'bg-violet-500', lightBg: 'bg-violet-50 dark:bg-violet-950/30', border: 'border-violet-200 dark:border-violet-800' },
-              { key: 'fever' as const, icon: '🌡️', title: t('highFeverChild'), sub: t('feverSub'), bg: 'bg-amber-500', lightBg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800' },
+              { key: 'bite' as const, icon: 'ðŸ•', title: t('dogAnimalBite'), sub: t('animalBiteSub'), bg: 'bg-orange-500', lightBg: 'bg-orange-50 dark:bg-orange-950/30', border: 'border-orange-200 dark:border-orange-800' },
+              { key: 'injury' as const, icon: 'ðŸ©¹', title: t('injuryWound'), sub: t('injurySub'), bg: 'bg-violet-500', lightBg: 'bg-violet-50 dark:bg-violet-950/30', border: 'border-violet-200 dark:border-violet-800' },
+              { key: 'fever' as const, icon: 'ðŸŒ¡ï¸', title: t('highFeverChild'), sub: t('feverSub'), bg: 'bg-amber-500', lightBg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800' },
             ].map(({ key, icon, title, sub, bg, lightBg, border }) => (
               <button key={key} onClick={() => setOpenGuide(key)}
                 className={`w-full flex items-center gap-3.5 p-3.5 rounded-2xl border ${lightBg} ${border} text-left active:scale-[0.99] transition-transform`}>

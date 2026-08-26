@@ -244,10 +244,10 @@ function BookedAppointments({ onRefresh }: { onRefresh: () => void }) {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{b.facilityName}</p>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                      {bDate.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })} · {b.time.split('–')[0].trim()}
+                      {bDate.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })} Â· {b.time.split('â€“')[0].trim()}
                     </p>
                     <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">
-                      {b.childName} · {t('code')}: <span className="font-bold text-amber-600">{b.secretCode}</span>
+                      {b.childName} Â· {t('code')}: <span className="font-bold text-amber-600">{b.secretCode}</span>
                     </p>
                   </div>
                   <span className="text-[10px] font-bold bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 px-1.5 py-0.5 rounded-full shrink-0">{t('upcomingBadge')}</span>
@@ -311,7 +311,7 @@ function AppointmentHistory() {
         </h3>
         {history.length > 2 && (
           <button onClick={() => setExpanded(v => !v)} className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-            {expanded ? t('showLess') : `${t('viewAll')} ${history.length} →`}
+            {expanded ? t('showLess') : `${t('viewAll')} ${history.length} â†’`}
           </button>
         )}
       </div>
@@ -373,8 +373,6 @@ function getMonthDays(year: number, month: number) {
 const HomeBabyIllus = () => (
   <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
     <defs>
-      <radialGradient id="hface" cx="38%" cy="32%" r="62%"><stop offset="0%" stopColor="#FEF3C7"/><stop offset="60%" stopColor="#FBBF24"/><stop offset="100%" stopColor="#D97706"/></radialGradient>
-      <radialGradient id="hbody" cx="50%" cy="28%" r="65%"><stop offset="0%" stopColor="#60A5FA"/><stop offset="100%" stopColor="#2563EB"/></radialGradient>
       <filter id="hsh"><feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="rgba(0,0,0,0.18)"/></filter>
     </defs>
     {/* Sun rays */}
@@ -385,8 +383,8 @@ const HomeBabyIllus = () => (
         stroke="#FDE68A" strokeWidth="2" strokeLinecap="round" opacity="0.7"/>
     ))}
     {/* Body */}
-    <ellipse cx="40" cy="66" rx="18" ry="10" fill="url(#hbody)" filter="url(#hsh)"/>
-    <ellipse cx="40" cy="61" rx="15" ry="8" fill="url(#hbody)"/>
+    <ellipse cx="40" cy="66" rx="18" ry="10" fill="#2563EB" filter="url(#hsh)"/>
+    <ellipse cx="40" cy="61" rx="15" ry="8" fill="#2563EB"/>
     <ellipse cx="34" cy="56" rx="6" ry="2.5" fill="rgba(255,255,255,0.25)" transform="rotate(-15 34 56)"/>
     {/* Arms */}
     <ellipse cx="24" cy="57" rx="4" ry="9" fill="#F59E0B" transform="rotate(25 24 57)"/>
@@ -394,7 +392,7 @@ const HomeBabyIllus = () => (
     {/* Neck */}
     <rect x="36" y="49" width="8" height="7" rx="3" fill="#F59E0B"/>
     {/* Head */}
-    <ellipse cx="40" cy="42" rx="16" ry="16" fill="url(#hface)" filter="url(#hsh)"/>
+    <ellipse cx="40" cy="42" rx="16" ry="16" fill="#E6A27E" filter="url(#hsh)"/>
     <ellipse cx="35" cy="36" rx="6" ry="4" fill="rgba(255,255,255,0.26)" transform="rotate(-22 35 36)"/>
     {/* Hair */}
     <ellipse cx="40" cy="30" rx="16" ry="8" fill="#92400E"/>
@@ -421,17 +419,17 @@ const HOME_COPY: Record<Language, {
   vaccineHint: string;
 }> = {
   en: { next: 'Next', today: 'Today', inDays: (days) => `In ${days}d`, vaccineHint: 'Check vial safety' },
-  hi: { next: 'अगला', today: 'आज', inDays: (days) => `${days} दिन में`, vaccineHint: 'वायल सुरक्षा जांचें' },
-  mr: { next: 'पुढील', today: 'आज', inDays: (days) => `${days} दिवसांनी`, vaccineHint: 'व्हायल सुरक्षित आहे का पाहा' },
-  bn: { next: 'পরবর্তী', today: 'আজ', inDays: (days) => `${days} দিনের মধ্যে`, vaccineHint: 'ভায়াল নিরাপত্তা দেখুন' },
-  te: { next: 'తదుపరి', today: 'ఈ రోజు', inDays: (days) => `${days} రోజుల్లో`, vaccineHint: 'వయల్ సురక్షితమా చూడండి' },
-  ta: { next: 'அடுத்து', today: 'இன்று', inDays: (days) => `${days} நாளில்`, vaccineHint: 'வயல் பாதுகாப்பை பார்க்கவும்' },
-  kn: { next: 'ಮುಂದಿನದು', today: 'ಇಂದು', inDays: (days) => `${days} ದಿನಗಳಲ್ಲಿ`, vaccineHint: 'ವಯಲ್ ಸುರಕ್ಷತೆ ನೋಡಿ' },
-  gu: { next: 'આગળનું', today: 'આજે', inDays: (days) => `${days} દિવસમાં`, vaccineHint: 'વાયલ સલામતી તપાસો' },
-  ml: { next: 'അടുത്തത്', today: 'ഇന്ന്', inDays: (days) => `${days} ദിവസത്തിൽ`, vaccineHint: 'വയൽ സുരക്ഷ നോക്കൂ' },
-  pa: { next: 'ਅਗਲਾ', today: 'ਅੱਜ', inDays: (days) => `${days} ਦਿਨ ਵਿੱਚ`, vaccineHint: 'ਵਾਇਲ ਸੁਰੱਖਿਆ ਵੇਖੋ' },
-  or: { next: 'ପରବର୍ତ୍ତୀ', today: 'ଆଜି', inDays: (days) => `${days} ଦିନରେ`, vaccineHint: 'ଭାଇଆଲ ସୁରକ୍ଷା ଦେଖନ୍ତୁ' },
-  as: { next: 'পৰৱৰ্তী', today: 'আজি', inDays: (days) => `${days} দিনত`, vaccineHint: 'ভায়েল সুৰক্ষা চাওক' },
+  hi: { next: 'à¤…à¤—à¤²à¤¾', today: 'à¤†à¤œ', inDays: (days) => `${days} à¤¦à¤¿à¤¨ à¤®à¥‡à¤‚`, vaccineHint: 'à¤µà¤¾à¤¯à¤² à¤¸à¥à¤°à¤•à¥à¤·à¤¾ à¤œà¤¾à¤‚à¤šà¥‡à¤‚' },
+  mr: { next: 'à¤ªà¥à¤¢à¥€à¤²', today: 'à¤†à¤œ', inDays: (days) => `${days} à¤¦à¤¿à¤µà¤¸à¤¾à¤‚à¤¨à¥€`, vaccineHint: 'à¤µà¥à¤¹à¤¾à¤¯à¤² à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ à¤†à¤¹à¥‡ à¤•à¤¾ à¤ªà¤¾à¤¹à¤¾' },
+  bn: { next: 'à¦ªà¦°à¦¬à¦°à§à¦¤à§€', today: 'à¦†à¦œ', inDays: (days) => `${days} à¦¦à¦¿à¦¨à§‡à¦° à¦®à¦§à§à¦¯à§‡`, vaccineHint: 'à¦­à¦¾à§Ÿà¦¾à¦² à¦¨à¦¿à¦°à¦¾à¦ªà¦¤à§à¦¤à¦¾ à¦¦à§‡à¦–à§à¦¨' },
+  te: { next: 'à°¤à°¦à±à°ªà°°à°¿', today: 'à°ˆ à°°à±‹à°œà±', inDays: (days) => `${days} à°°à±‹à°œà±à°²à±à°²à±‹`, vaccineHint: 'à°µà°¯à°²à± à°¸à±à°°à°•à±à°·à°¿à°¤à°®à°¾ à°šà±‚à°¡à°‚à°¡à°¿' },
+  ta: { next: 'à®…à®Ÿà¯à®¤à¯à®¤à¯', today: 'à®‡à®©à¯à®±à¯', inDays: (days) => `${days} à®¨à®¾à®³à®¿à®²à¯`, vaccineHint: 'à®µà®¯à®²à¯ à®ªà®¾à®¤à¯à®•à®¾à®ªà¯à®ªà¯ˆ à®ªà®¾à®°à¯à®•à¯à®•à®µà¯à®®à¯' },
+  kn: { next: 'à²®à³à²‚à²¦à²¿à²¨à²¦à³', today: 'à²‡à²‚à²¦à³', inDays: (days) => `${days} à²¦à²¿à²¨à²—à²³à²²à³à²²à²¿`, vaccineHint: 'à²µà²¯à²²à³ à²¸à³à²°à²•à³à²·à²¤à³† à²¨à³‹à²¡à²¿' },
+  gu: { next: 'àª†àª—àª³àª¨à«àª‚', today: 'àª†àªœà«‡', inDays: (days) => `${days} àª¦àª¿àªµàª¸àª®àª¾àª‚`, vaccineHint: 'àªµàª¾àª¯àª² àª¸àª²àª¾àª®àª¤à«€ àª¤àªªàª¾àª¸à«‹' },
+  ml: { next: 'à´…à´Ÿàµà´¤àµà´¤à´¤àµ', today: 'à´‡à´¨àµà´¨àµ', inDays: (days) => `${days} à´¦à´¿à´µà´¸à´¤àµà´¤à´¿àµ½`, vaccineHint: 'à´µà´¯àµ½ à´¸àµà´°à´•àµà´· à´¨àµ‹à´•àµà´•àµ‚' },
+  pa: { next: 'à¨…à¨—à¨²à¨¾', today: 'à¨…à©±à¨œ', inDays: (days) => `${days} à¨¦à¨¿à¨¨ à¨µà¨¿à©±à¨š`, vaccineHint: 'à¨µà¨¾à¨‡à¨² à¨¸à©à¨°à©±à¨–à¨¿à¨† à¨µà©‡à¨–à©‹' },
+  or: { next: 'à¬ªà¬°à¬¬à¬°à­à¬¤à­à¬¤à­€', today: 'à¬†à¬œà¬¿', inDays: (days) => `${days} à¬¦à¬¿à¬¨à¬°à­‡`, vaccineHint: 'à¬­à¬¾à¬‡à¬†à¬² à¬¸à­à¬°à¬•à­à¬·à¬¾ à¬¦à­‡à¬–à¬¨à­à¬¤à­' },
+  as: { next: 'à¦ªà§°à§±à§°à§à¦¤à§€', today: 'à¦†à¦œà¦¿', inDays: (days) => `${days} à¦¦à¦¿à¦¨à¦¤`, vaccineHint: 'à¦­à¦¾à§Ÿà§‡à¦² à¦¸à§à§°à¦•à§à¦·à¦¾ à¦šà¦¾à¦“à¦•' },
 };
 
 export default function Home() {
@@ -556,7 +554,7 @@ export default function Home() {
         <div className="flex items-center justify-between mb-3">
           <div className="flex-1 min-w-0">
             <p className="text-xs text-gray-400 dark:text-gray-500">{new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-            <h2 className="text-base font-bold text-gray-900 dark:text-white">{t(getGreeting())}, {parentName || activeChild?.name || t('parentAccount')}! 👋</h2>
+            <h2 className="text-base font-bold text-gray-900 dark:text-white">{t(getGreeting())}, {parentName || activeChild?.name || t('parentAccount')}! ðŸ‘‹</h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link href="/schedule">
@@ -581,19 +579,19 @@ export default function Home() {
                     ? <AlertCircle size={14} className="text-amber-600 dark:text-amber-400" />
                     : <ShieldAlert size={14} className="text-red-600 dark:text-red-400" />}
                   <span className={`text-xs font-bold ${statusText}`}>
-                    {activeChild.name} · {childStatusLabel}
+                    {activeChild.name} Â· {childStatusLabel}
                   </span>
                 </div>
                 {activeChild.nextVaccineName && (
                   <p className="text-[11px] text-gray-600 dark:text-gray-400">
                     {uiCopy.next}: <span className="font-semibold">{activeChild.nextVaccineName}</span>
-                    {activeChild.nextVaccineDate && <> · {new Date(activeChild.nextVaccineDate).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</>}
+                    {activeChild.nextVaccineDate && <> Â· {new Date(activeChild.nextVaccineDate).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</>}
                   </p>
                 )}
               </div>
               <Link href="/schedule">
                 <button className="text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-white dark:bg-gray-800 border border-blue-200 dark:border-blue-700 rounded-lg px-2.5 py-1 shadow-sm">
-                  {t('schedule')} →
+                  {t('schedule')} â†’
                 </button>
               </Link>
             </div>
@@ -813,7 +811,7 @@ export default function Home() {
                 <Clock size={12} /> {t('upcomingVaccines')}
               </h3>
               <Link href="/schedule">
-                <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">{t('viewAll')} →</span>
+                <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">{t('viewAll')} â†’</span>
               </Link>
             </div>
             <div className="space-y-1.5">

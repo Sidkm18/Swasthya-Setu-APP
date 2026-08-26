@@ -76,8 +76,6 @@ function buildCertificateBooking({
 const ScheduleIllus = () => (
   <svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
     <defs>
-      <radialGradient id="sface" cx="38%" cy="32%" r="62%"><stop offset="0%" stopColor="#FEF3C7"/><stop offset="60%" stopColor="#FBBF24"/><stop offset="100%" stopColor="#D97706"/></radialGradient>
-      <radialGradient id="sbody" cx="50%" cy="28%" r="65%"><stop offset="0%" stopColor="#818CF8"/><stop offset="100%" stopColor="#4F46E5"/></radialGradient>
       <filter id="ssh"><feDropShadow dx="0" dy="3" stdDeviation="3.5" floodColor="rgba(0,0,0,0.18)"/></filter>
     </defs>
     {/* Calendar card (background) */}
@@ -87,13 +85,13 @@ const ScheduleIllus = () => (
     <circle cx="43" cy="30" r="3" fill="#10B981"/><circle cx="53" cy="30" r="3" fill="#F59E0B"/><circle cx="63" cy="30" r="3" fill="#EF4444"/>
     <text x="53" y="22" textAnchor="middle" fill="white" fontSize="6" fontWeight="bold" fontFamily="sans-serif">Schedule</text>
     {/* Body */}
-    <ellipse cx="30" cy="62" rx="16" ry="9" fill="url(#sbody)" filter="url(#ssh)"/>
-    <ellipse cx="30" cy="58" rx="14" ry="7" fill="url(#sbody)"/>
+    <ellipse cx="30" cy="62" rx="16" ry="9" fill="#4F46E5" filter="url(#ssh)"/>
+    <ellipse cx="30" cy="58" rx="14" ry="7" fill="#4F46E5"/>
     <ellipse cx="22" cy="50" rx="4" ry="9" fill="#F59E0B" transform="rotate(28 22 50)"/>
     <ellipse cx="42" cy="50" rx="4" ry="9" fill="#F59E0B" transform="rotate(-25 42 50)"/>
     <rect x="26" y="44" width="8" height="7" rx="3" fill="#F59E0B"/>
     {/* Head */}
-    <ellipse cx="30" cy="37" rx="14" ry="14" fill="url(#sface)" filter="url(#ssh)"/>
+    <ellipse cx="30" cy="37" rx="14" ry="14" fill="#D97706" filter="url(#ssh)"/>
     <ellipse cx="25" cy="31" rx="6" ry="3.5" fill="rgba(255,255,255,0.26)" transform="rotate(-20 25 31)"/>
     <ellipse cx="30" cy="26" rx="14" ry="7" fill="#92400E"/>
     <ellipse cx="17" cy="37" rx="4" ry="7" fill="#92400E"/>
@@ -147,7 +145,7 @@ export default function Schedule() {
       <p className="text-sm text-gray-500 dark:text-gray-400">Please select or add a child first.</p>
       <Link href="/children">
         <button className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-4 py-2 rounded-xl">
-          Add Child →
+          Add Child â†’
         </button>
       </Link>
     </div>
@@ -243,17 +241,17 @@ export default function Schedule() {
         <div className="flex gap-1.5 mb-3 flex-wrap">
           {missedCount > 0 && (
             <span className="text-[11px] font-bold bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 px-2 py-1 rounded-full">
-              ⚠ {missedCount} Missed
+              âš  {missedCount} Missed
             </span>
           )}
           {dueCount > 0 && (
             <span className="text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 px-2 py-1 rounded-full">
-              🕐 {dueCount} Due
+              ðŸ• {dueCount} Due
             </span>
           )}
           {upcomingCount > 0 && (
             <span className="text-[11px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 px-2 py-1 rounded-full">
-              📅 {upcomingCount} Upcoming
+              ðŸ“… {upcomingCount} Upcoming
             </span>
           )}
         </div>
@@ -339,7 +337,7 @@ function VaccineCard({
         border: 'border-green-200 dark:border-green-900',
         bg: 'bg-white dark:bg-gray-900',
         dot: 'bg-green-500',
-        label: '✓ Done',
+        label: 'âœ“ Done',
         labelCls: 'bg-green-100 dark:bg-green-950/50 text-green-700 dark:text-green-400',
       }
     : isMissed
@@ -347,7 +345,7 @@ function VaccineCard({
         border: 'border-red-200 dark:border-red-900',
         bg: 'bg-white dark:bg-gray-900',
         dot: 'bg-red-500',
-        label: '⚠ Missed',
+        label: 'âš  Missed',
         labelCls: 'bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-400',
       }
     : isDue
@@ -355,14 +353,14 @@ function VaccineCard({
         border: 'border-amber-300 dark:border-amber-800',
         bg: 'bg-white dark:bg-gray-900',
         dot: 'bg-amber-500',
-        label: vaccine.status === 'due_today' ? '⚡ Today' : '🕐 This Week',
+        label: vaccine.status === 'due_today' ? 'âš¡ Today' : 'ðŸ• This Week',
         labelCls: 'bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400',
       }
     : {
         border: 'border-gray-200 dark:border-gray-700',
         bg: 'bg-white dark:bg-gray-900',
         dot: 'bg-blue-400',
-        label: '📅 Upcoming',
+        label: 'ðŸ“… Upcoming',
         labelCls: 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400',
       };
 

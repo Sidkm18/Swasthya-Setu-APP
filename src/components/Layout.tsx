@@ -103,31 +103,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <DarkModeApplier />
-      <div className="flex h-screen w-full flex-col overflow-hidden bg-gray-50 dark:bg-gray-950">
-        <header className="z-40 flex h-14 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+      <div className="flex h-screen w-full flex-col overflow-hidden bg-slate-50 dark:bg-gray-950">
+        <header className="z-40 flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-900">
           <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
               <span className="text-xs font-bold leading-none text-white">SS</span>
             </div>
-            <span className="text-sm font-bold tracking-tight text-gray-900 dark:text-white">Raksha Setu</span>
+            <span className="text-sm font-bold tracking-tight text-gray-900 dark:text-white">Swasthya Setu</span>
           </Link>
 
           <div className="flex items-center gap-1.5">
             <button
               onClick={toggleDarkMode}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
               aria-label="Toggle dark mode"
             >
               {darkMode ? <Sun size={17} /> : <Moon size={17} />}
             </button>
 
             <Link href="/emergency">
-              <button className="flex h-8 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 text-[11px] font-bold text-red-600 transition-colors hover:bg-red-100 dark:border-red-800 dark:bg-red-950/50 dark:text-red-400 dark:hover:bg-red-900/50">
+              <button className="flex h-11 items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-600 transition-colors hover:bg-red-100 dark:border-red-800 dark:bg-red-950/50 dark:text-red-400 dark:hover:bg-red-900/50">
                 <TriangleAlert size={12} /> {t('emergency')}
               </button>
             </Link>
 
-            <button className="relative flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800">
+            <button className="relative flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800">
               <Bell size={18} />
               <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
             </button>
@@ -148,8 +148,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           )}
         </main>
 
-        <nav className="z-40 w-full shrink-0 border-t border-gray-200 bg-white pb-safe dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex h-16 items-center justify-around px-1">
+        <nav aria-label="Main navigation" className="z-40 w-full shrink-0 border-t border-gray-200 bg-white pb-safe dark:border-gray-800 dark:bg-gray-900">
+          <div className="flex h-[68px] items-center justify-around px-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location === item.href || (item.href !== '/' && location.startsWith(item.href));
@@ -158,8 +158,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <>
                   <div
                     className={cn(
-                      'rounded-full px-4 py-1.5 transition-all duration-200',
-                      isActive ? 'bg-primary/15 dark:bg-primary/20' : 'bg-transparent',
+                      'rounded-lg px-4 py-1.5 transition-colors duration-150',
+                      isActive ? 'bg-blue-50 dark:bg-primary/20' : 'bg-transparent',
                     )}
                   >
                     <Icon
@@ -170,8 +170,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   </div>
                   <span
                     className={cn(
-                      'text-[10px] font-medium leading-none',
-                      isActive ? 'font-bold text-primary' : 'text-gray-400 dark:text-gray-500',
+                      'text-[11px] font-medium leading-none',
+                      isActive ? 'font-semibold text-primary' : 'text-gray-400 dark:text-gray-500',
                     )}
                   >
                     {item.label}
