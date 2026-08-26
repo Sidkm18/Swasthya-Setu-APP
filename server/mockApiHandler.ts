@@ -12,6 +12,8 @@ import {
   lookupHardwareContainerPin,
 } from "../shared/hardwareMiddleware.js";
 import { getDataFilePath } from "../shared/runtimeData.js";
+import { clearSessionCookie, createSessionToken, isDemoMode, setSessionCookie } from "../shared/authSession.js";
+import { requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
 
 type UserRow = {
   id: number;
@@ -845,6 +847,31 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
 
   const method = (req.method ?? "GET").toUpperCase();
   const db = readDb();
+
+  if (method === "POST" && pathname === "/api/auth/demo-session") {
+    if (!isDemoMode()) { sendJson(res, { error: "Demo authentication is disabled" }, 403); return; }
+    const user = db.users[0];
+    if (!user) { sendJson(res, { error: "No demo user configured" }, 503); return; }
+    setSessionCookie(res, createSessionToken({ userId: String(user.id), role: "parent" }));
+    sendJson(res, { user: toUserProfile(user), demo: true });
+    return;
+  }
+
+  if (method === "POST" && pathname === "/api/auth/demo-otp/request") {
+    try { sendJson(res, { ...requestDemoOtp(await parseBody(req)), demo: true, demoOtpLabel: "Demo OTP — simulated and not identity verification" }); }
+    catch (error) { sendJson(res, { error: error instanceof Error ? error.message : "Invalid demo user details" }, 400); }
+    return;
+  }
+
+  if (method === "POST" && pathname === "/api/auth/demo-otp/verify") {
+    try { const result = verifyDemoOtp(await parseBody(req)); setSessionCookie(res, result.token); sendJson(res, { user: result.user, demo: true }); }
+    catch (error) { sendJson(res, { error: error instanceof Error ? error.message : "Invalid demo OTP" }, 400); }
+    return;
+  }
+
+  if (method === "POST" && pathname === "/api/auth/sign-out") {
+    clearSessionCookie(res); res.statusCode = 204; res.end(); return;
+  }
 
         if (method === "POST" && pathname === "/api/voice/stt") {
           const body = (await parseBody(req)) as Partial<{

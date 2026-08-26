@@ -228,6 +228,13 @@ export default function Settings() {
   const [reminderDays, setReminderDays] = useState(3);
   const [showLangPicker, setShowLangPicker] = useState(false);
   const [showAddChild, setShowAddChild] = useState(false);
+  const [showDemoUser, setShowDemoUser] = useState(false);
+  const [demoName, setDemoName] = useState('');
+  const [demoPhone, setDemoPhone] = useState('');
+  const [demoOtp, setDemoOtp] = useState('');
+  const [demoChallengeId, setDemoChallengeId] = useState('');
+  const [demoMessage, setDemoMessage] = useState('');
+  const [demoSubmitting, setDemoSubmitting] = useState(false);
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(parentName || profile?.name || '');
@@ -255,6 +262,32 @@ export default function Settings() {
       }
     }
   });
+
+  const requestDemoOtp = async () => {
+    setDemoSubmitting(true); setDemoMessage('');
+    try {
+      const response = await fetch('/api/auth/demo-otp/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: demoName, phone: demoPhone }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Could not create demo OTP');
+      setDemoChallengeId(body.challengeId); setDemoOtp(body.demoOtp); setDemoMessage('Demo OTP generated. It is simulated and does not verify identity.');
+    } catch (error) { setDemoMessage(error instanceof Error ? error.message : 'Could not create demo OTP'); }
+    finally { setDemoSubmitting(false); }
+  };
+
+  const verifyDemoOtp = async () => {
+    setDemoSubmitting(true); setDemoMessage('');
+    try {
+      const response = await fetch('/api/auth/demo-otp/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challengeId: demoChallengeId, otp: demoOtp }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Could not verify demo OTP');
+      queryClient.clear(); window.location.reload();
+    } catch (error) { setDemoMessage(error instanceof Error ? error.message : 'Could not verify demo OTP'); setDemoSubmitting(false); }
+  };
+
+  const signOut = async () => {
+    await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'same-origin' });
+    queryClient.clear(); window.location.reload();
+  };
 
   useEffect(() => {
     if (profile?.notificationsEnabled != null) {
@@ -286,6 +319,17 @@ export default function Settings() {
 
       {/* Modals */}
       {showAddChild && <AddChildModal onClose={() => setShowAddChild(false)} />}
+
+      {showDemoUser && <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-gray-900 p-5 shadow-xl space-y-3">
+          <div className="flex items-center justify-between"><h2 className="font-bold text-gray-900 dark:text-white">Create demo user</h2><button onClick={() => setShowDemoUser(false)} aria-label="Close"><X size={18} /></button></div>
+          <input value={demoName} onChange={e => setDemoName(e.target.value)} placeholder="User name" className="w-full rounded-lg border p-2.5 bg-transparent" />
+          <input value={demoPhone} onChange={e => setDemoPhone(e.target.value)} placeholder="Mobile number" inputMode="numeric" className="w-full rounded-lg border p-2.5 bg-transparent" />
+          {!demoChallengeId ? <button onClick={() => void requestDemoOtp()} disabled={demoSubmitting} className="w-full rounded-lg bg-primary text-white py-2.5 font-semibold">Get demo OTP</button> : <button onClick={() => void verifyDemoOtp()} disabled={demoSubmitting} className="w-full rounded-lg bg-primary text-white py-2.5 font-semibold">Verify demo OTP</button>}
+          {demoChallengeId && <p className="text-sm text-blue-700 dark:text-blue-300">Demo OTP: <strong>{demoOtp}</strong></p>}
+          {demoMessage && <p className="text-xs text-gray-600 dark:text-gray-300">{demoMessage}</p>}
+        </div>
+      </div>}
 
       {activeModal === 'vaccination-records' && (
         <InfoModal title={visible.vaccinationRecords} onClose={() => setActiveModal(null)}>
@@ -813,8 +857,8 @@ export default function Settings() {
           <p className="text-[10px] text-gray-400 dark:text-gray-500">{ui.footerData}</p>
         </div>
 
-        {/* Sign out */}
-        <button className="w-full flex items-center justify-center gap-2 text-sm font-bold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 rounded-xl py-3 hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors">
+        <button onClick={() => setShowDemoUser(true)} className="w-full mb-2 text-sm font-bold text-primary border border-primary/30 rounded-xl py-3 hover:bg-primary/5 transition-colors">Create demo user</button>
+        <button onClick={() => void signOut()} className="w-full flex items-center justify-center gap-2 text-sm font-bold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 rounded-xl py-3 hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors">
           <LogOut size={16} /> {ui.signOut}
         </button>
       </div>

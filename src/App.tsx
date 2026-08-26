@@ -73,6 +73,7 @@ function Router() {
 function AppContent() {
   const [authReady, setAuthReady] = useState(false);
   const [authFailed, setAuthFailed] = useState(false);
+  const [authStatus, setAuthStatus] = useState<number | null>(null);
   const [authAttempt, setAuthAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -82,7 +83,7 @@ function AppContent() {
       cache: "no-store",
     })
       .then((response) => {
-        if (!response.ok) throw new Error(`Session bootstrap failed with ${response.status}`);
+        if (!response.ok) { setAuthStatus(response.status); throw new Error(`Session bootstrap failed with ${response.status}`); }
         if (!cancelled) setAuthReady(true);
       })
       .catch(() => {
@@ -122,8 +123,8 @@ function AppContent() {
     return (
       <div className="h-screen w-full bg-gray-50 flex items-center justify-center p-6">
         <div className="max-w-sm text-center">
-          <p className="font-semibold text-gray-900">A secure session could not be started.</p>
-          <p className="mt-2 text-sm text-gray-600">Check the connection and try again.</p>
+          <p className="font-semibold text-gray-900">{authStatus === 403 ? 'Demo mode is disabled.' : 'A secure session could not be started.'}</p>
+          <p className="mt-2 text-sm text-gray-600">{authStatus === 403 ? 'Set DEMO_MODE=true for local demo sessions.' : 'Check the connection and try again.'}</p>
           <button
             type="button"
             className="mt-5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"

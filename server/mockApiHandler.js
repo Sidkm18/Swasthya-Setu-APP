@@ -3,7 +3,8 @@ import { cancelSharedBooking, createSharedBooking, getSharedBooking, listSharedB
 import { fetchHardwareMiddlewareInfo, getHardwareMiddlewareConfig, lookupHardwareContainerPin, } from "../shared/hardwareMiddleware.js";
 import { getDataFilePath } from "../shared/runtimeData.js";
 import { writeJsonAtomicSync } from "../shared/jsonStore.js";
-import { clearSessionCookie, createSessionToken, getRequestSession, setSessionCookie } from "../shared/authSession.js";
+import { clearSessionCookie, createSessionToken, getRequestSession, isDemoMode, setSessionCookie } from "../shared/authSession.js";
+import { requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
 import { getProvenance, ingestSensorReading, listDeviceReadings, listIntegrityDashboard, runDemoScenario, verifyProvenance, verifyVial } from "../shared/integrityEngine.js";
 const tableFiles = {
     users: getDataFilePath("users.json"),
@@ -604,11 +605,35 @@ export async function handleApiRequest(req, res) {
     const method = (req.method ?? "GET").toUpperCase();
     const db = readDb();
     if (method === "POST" && pathname === "/api/auth/demo-session") {
+        if (!isDemoMode()) { sendJson(res, { error: "Demo authentication is disabled" }, 403); return; }
         const user = db.users[0];
         if (!user) { sendJson(res, { error: "No demo user configured" }, 503); return; }
         const token = createSessionToken({ userId: String(user.id), role: "parent" });
         setSessionCookie(res, token);
         sendJson(res, { user: toUserProfile(user), demo: true });
+        return;
+    }
+    if (method === "POST" && pathname === "/api/auth/demo-otp/request") {
+        try {
+            const result = requestDemoOtp(await parseBody(req));
+            sendJson(res, { ...result, demo: true, demoOtpLabel: "Demo OTP — simulated and not identity verification" });
+        }
+        catch (error) { sendJson(res, { error: error?.issues ? "Invalid demo user details" : error.message }, 400); }
+        return;
+    }
+    if (method === "POST" && pathname === "/api/auth/demo-otp/verify") {
+        try {
+            const result = verifyDemoOtp(await parseBody(req));
+            setSessionCookie(res, result.token);
+            sendJson(res, { user: result.user, demo: true });
+        }
+        catch (error) { sendJson(res, { error: error?.issues ? "Invalid demo OTP" : error.message }, 400); }
+        return;
+    }
+    if (method === "POST" && pathname === "/api/auth/sign-out") {
+        clearSessionCookie(res);
+        res.statusCode = 204;
+        res.end();
         return;
     }
     if (method === "GET" && pathname === "/api/auth/session") {

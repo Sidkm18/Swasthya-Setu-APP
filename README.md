@@ -108,3 +108,6 @@ The provenance implementation is a local cryptographic audit chain, not blockcha
 - **Demo mode:** The seeded integrity device and deterministic scenarios require no hardware or external service.
 - **Real hardware mode:** A gateway can post readings to the same device ingestion endpoint. The existing middleware proxy remains available for legacy PIN lookup, but private LAN URLs are not required for demo mode.
 - **Production integration:** Replace JSON repositories and mock adapters with durable storage and authorized U-WIN/eVIN adapters. Do not use synthetic data as government data.
+## Demo authentication
+
+Local development uses a demo-only session bootstrap by default. Set `DEMO_MODE=true` explicitly when running in a production-like environment. `AUTH_SECRET` must be a stable random secret outside local demo mode. The Settings page can sign out or create another isolated demo user using a simulated OTP; the displayed OTP is intentionally not identity verification. Configure `DEMO_OTP_TTL_MS` and `DEMO_OTP_MAX_ATTEMPTS` to control its short-lived challenge.
