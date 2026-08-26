@@ -927,6 +927,7 @@ export async function createSharedBooking(
       String(row.user_id) === String(sessionUserId)
       && String(row.child_id) === String(child.id)
       && String(row.vaccine_id) === String(vaccine.id)
+      && String(row.center_id) === String(center.id)
       && row.date === bookingDate
       && normalizeBookingTime(row.time) === normalizedTime
       && isActiveBookingStatus(row.status)
@@ -1043,6 +1044,7 @@ export async function rescheduleSharedBooking(id: string, input: BookingReschedu
       && String(row.user_id) === String(existing.user_id)
       && String(row.child_id) === String(existing.child_id)
       && String(row.vaccine_id) === String(existing.vaccine_id)
+      && String(row.center_id) === nextCenterId
       && row.date === bookingDate
       && normalizeBookingTime(row.time) === normalizedTime
       && isActiveBookingStatus(row.status)

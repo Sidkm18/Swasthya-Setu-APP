@@ -140,7 +140,15 @@ export const bookingCreateSchema = z.object({
   sessionSite: boundedOptionalString(160),
   date: isoDateString("date"),
   time: z.string().trim().regex(TIME_RANGE_RE, "time must match HH:MM AM - HH:MM PM"),
-}).strict();
+}).strict().superRefine((value, ctx) => {
+  if (!value.vaccineId && !value.vaccineName) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "vaccineId or vaccineName is required",
+      path: ["vaccineId"],
+    });
+  }
+});
 
 export const bookingRescheduleSchema = z.object({
   newDate: isoDateString("newDate"),

@@ -274,6 +274,7 @@ function bookingActiveIdentityKey(row) {
     row.user_id ?? "",
     row.child_id ?? "",
     row.vaccine_id ?? "",
+    row.center_id ?? "",
     row.date ?? "",
     startTime ?? "",
     endTime ?? "",

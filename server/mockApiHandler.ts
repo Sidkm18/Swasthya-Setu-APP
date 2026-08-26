@@ -949,28 +949,32 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
   if (!publicPath && !sessionUser) { sendJson(res, { error: "Authenticated user not found" }, 401); return; }
 
         if (method === "POST" && pathname === "/api/voice/stt") {
-          const body = await parseJsonBody(req, voiceSttSchema, { maxBytes: 6500000 });
+          try {
+            const body = await parseJsonBody(req, voiceSttSchema, { maxBytes: 6500000 });
 
-          const audioBase64 = body.audioBase64?.trim();
-          if (!audioBase64) {
-            sendJson(res, { error: "Audio is required" }, 400);
-            return;
+            const audioBase64 = body.audioBase64?.trim();
+            if (!audioBase64) {
+              sendJson(res, { error: "Audio is required" }, 400);
+              return;
+            }
+
+            const mimeType = body.mimeType?.trim() || "audio/webm";
+            const languageCode = body.languageCode?.trim() || "en-IN";
+            const transcript = await transcribeAudioWithSarvam({
+              audioBase64,
+              mimeType,
+              languageCode,
+            });
+
+            if (!transcript) {
+              sendJson(res, { error: "Sarvam speech transcription is unavailable right now" }, getSarvamApiKey() ? 502 : 503);
+              return;
+            }
+
+            sendJson(res, { transcript });
+          } catch (error) {
+            sendKnownError(res, error, "Unable to transcribe speech");
           }
-
-          const mimeType = body.mimeType?.trim() || "audio/webm";
-          const languageCode = body.languageCode?.trim() || "en-IN";
-          const transcript = await transcribeAudioWithSarvam({
-            audioBase64,
-            mimeType,
-            languageCode,
-          });
-
-          if (!transcript) {
-            sendJson(res, { error: "Sarvam speech transcription is unavailable right now" }, getSarvamApiKey() ? 502 : 503);
-            return;
-          }
-
-          sendJson(res, { transcript });
           return;
         }
 
@@ -986,65 +990,69 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
         }
 
         if ((method === "POST" || method === "GET") && pathname === "/api/voice/tts") {
-          const searchText = url?.searchParams.get("text")?.trim();
-          const searchLanguageCode = url?.searchParams.get("languageCode")?.trim();
-          const searchRate = url?.searchParams.get("rate");
-          const body = method === "POST"
-            ? await parseJsonBody(req, voiceTtsPostSchema, { maxBytes: 8192 })
-            : {};
-
-          const text = searchText || body.text?.trim() || "";
-          if (!text) {
-            sendJson(res, { error: "Text is required" }, 400);
-            return;
-          }
-
-          const languageCode = searchLanguageCode || body.languageCode || "en-IN";
-          const parsedSearchRate = searchRate ? Number(searchRate) : undefined;
-          const rate = typeof parsedSearchRate === "number" && parsedSearchRate > 0
-            ? parsedSearchRate
-            : typeof body.rate === "number" && body.rate > 0
-              ? body.rate
-              : 1;
-
-          const apiKey = getSarvamApiKey();
-          if (!apiKey) {
-            sendJson(res, { error: "Sarvam voice is not configured" }, 503);
-            return;
-          }
           try {
-            const upstream = await fetch(SARVAM_TTS_URL, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "api-subscription-key": apiKey,
-              },
-              body: JSON.stringify({
-                text: text.slice(0, 2500),
-                language_code: languageCode,
-                speaker: getSarvamTtsSpeaker(),
-                model: getSarvamTtsModel(),
-                pace: Math.min(2, Math.max(0.5, rate)),
-              }),
-            });
+            const searchText = url?.searchParams.get("text")?.trim();
+            const searchLanguageCode = url?.searchParams.get("languageCode")?.trim();
+            const searchRate = url?.searchParams.get("rate");
+            const body = method === "POST"
+              ? await parseJsonBody(req, voiceTtsPostSchema, { maxBytes: 8192 })
+              : {};
 
-            const raw = await upstream.text();
-            if (upstream.ok) {
-              const payload = JSON.parse(raw) as { audios?: string[] };
-              const encodedAudio = payload.audios?.[0];
-              if (encodedAudio) {
-                res.statusCode = 200;
-                res.setHeader("Content-Type", "audio/wav");
-                res.setHeader("Cache-Control", "no-store");
-                res.end(Buffer.from(encodedAudio, "base64"));
-                return;
-              }
+            const text = searchText || body.text?.trim() || "";
+            if (!text) {
+              sendJson(res, { error: "Text is required" }, 400);
+              return;
             }
-          } catch {
-            // Report the upstream failure below.
-          }
 
-          sendJson(res, { error: "Sarvam voice synthesis is unavailable right now" }, 502);
+            const languageCode = searchLanguageCode || body.languageCode || "en-IN";
+            const parsedSearchRate = searchRate ? Number(searchRate) : undefined;
+            const rate = typeof parsedSearchRate === "number" && parsedSearchRate > 0
+              ? parsedSearchRate
+              : typeof body.rate === "number" && body.rate > 0
+                ? body.rate
+                : 1;
+
+            const apiKey = getSarvamApiKey();
+            if (!apiKey) {
+              sendJson(res, { error: "Sarvam voice is not configured" }, 503);
+              return;
+            }
+            try {
+              const upstream = await fetch(SARVAM_TTS_URL, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "api-subscription-key": apiKey,
+                },
+                body: JSON.stringify({
+                  text: text.slice(0, 2500),
+                  language_code: languageCode,
+                  speaker: getSarvamTtsSpeaker(),
+                  model: getSarvamTtsModel(),
+                  pace: Math.min(2, Math.max(0.5, rate)),
+                }),
+              });
+
+              const raw = await upstream.text();
+              if (upstream.ok) {
+                const payload = JSON.parse(raw) as { audios?: string[] };
+                const encodedAudio = payload.audios?.[0];
+                if (encodedAudio) {
+                  res.statusCode = 200;
+                  res.setHeader("Content-Type", "audio/wav");
+                  res.setHeader("Cache-Control", "no-store");
+                  res.end(Buffer.from(encodedAudio, "base64"));
+                  return;
+                }
+              }
+            } catch {
+              // Report the upstream failure below.
+            }
+
+            sendJson(res, { error: "Sarvam voice synthesis is unavailable right now" }, 502);
+          } catch (error) {
+            sendKnownError(res, error, "Unable to synthesize speech");
+          }
           return;
         }
 
@@ -1203,35 +1211,39 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
         }
 
         if (method === "PUT" && pathname === "/api/users/profile") {
-          const body = await parseJsonBody(req, profileUpdateSchema, { maxBytes: 4096 });
-          const users = db.users;
-          const existingIndex = users.findIndex((user) => user.id === sessionUser.id);
-          const existing = existingIndex >= 0 ? users[existingIndex] : undefined;
-          const row: UserRow = existing
-            ? {
-                ...existing,
-                name: body.name?.trim() || existing.name,
-                phone: typeof body.phone === "string" ? body.phone.trim() : existing.phone,
-                language: body.language?.trim() || existing.language,
-                notifications_enabled:
-                  typeof body.notificationsEnabled === "boolean"
-                    ? body.notificationsEnabled
-                    : existing.notifications_enabled,
-              }
-            : {
-                id: sessionUser.id,
-                name: body.name?.trim() || "Parent",
-                phone: typeof body.phone === "string" ? body.phone.trim() : "",
-                language: body.language?.trim() || "en",
-                notifications_enabled: body.notificationsEnabled ?? true,
-                created_at: new Date().toISOString(),
-              };
+          try {
+            const body = await parseJsonBody(req, profileUpdateSchema, { maxBytes: 4096 });
+            const users = db.users;
+            const existingIndex = users.findIndex((user) => user.id === sessionUser.id);
+            const existing = existingIndex >= 0 ? users[existingIndex] : undefined;
+            const row: UserRow = existing
+              ? {
+                  ...existing,
+                  name: body.name?.trim() || existing.name,
+                  phone: typeof body.phone === "string" ? body.phone.trim() : existing.phone,
+                  language: body.language?.trim() || existing.language,
+                  notifications_enabled:
+                    typeof body.notificationsEnabled === "boolean"
+                      ? body.notificationsEnabled
+                      : existing.notifications_enabled,
+                }
+              : {
+                  id: sessionUser.id,
+                  name: body.name?.trim() || "Parent",
+                  phone: typeof body.phone === "string" ? body.phone.trim() : "",
+                  language: body.language?.trim() || "en",
+                  notifications_enabled: body.notificationsEnabled ?? true,
+                  created_at: new Date().toISOString(),
+                };
 
-          if (existing && existingIndex >= 0) users[existingIndex] = row;
-          else users.push(row);
+            if (existing && existingIndex >= 0) users[existingIndex] = row;
+            else users.push(row);
 
-          writeJsonArray(tableFiles.users, users);
-          sendJson(res, toUserProfile(row));
+            writeJsonArray(tableFiles.users, users);
+            sendJson(res, toUserProfile(row));
+          } catch (error) {
+            sendKnownError(res, error, "Unable to update profile");
+          }
           return;
         }
 
@@ -1241,21 +1253,25 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
         }
 
         if (method === "POST" && pathname === "/api/children") {
-          const body = await parseJsonBody(req, childCreateSchema, { maxBytes: 4096 });
-          const children = db.children;
-          const row: ChildRow = {
-            id: nextId(children),
-            user_id: sessionUser.id,
-            name: body.name,
-            dob: body.dob,
-            gender: body.gender,
-            blood_group: body.blood_group ?? null,
-            created_at: new Date().toISOString(),
-          };
-          children.push(row);
-          writeJsonArray(tableFiles.children, children);
-          const nextDb = readDb();
-          sendJson(res, buildChildSummary(row, nextDb), 201);
+          try {
+            const body = await parseJsonBody(req, childCreateSchema, { maxBytes: 4096 });
+            const children = db.children;
+            const row: ChildRow = {
+              id: nextId(children),
+              user_id: sessionUser.id,
+              name: body.name,
+              dob: body.dob,
+              gender: body.gender,
+              blood_group: body.blood_group ?? null,
+              created_at: new Date().toISOString(),
+            };
+            children.push(row);
+            writeJsonArray(tableFiles.children, children);
+            const nextDb = readDb();
+            sendJson(res, buildChildSummary(row, nextDb), 201);
+          } catch (error) {
+            sendKnownError(res, error, "Unable to create child");
+          }
           return;
         }
 
@@ -1342,31 +1358,35 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
             return;
           }
           const vaccineId = Number(completeMatch[2]);
-          const body = await parseJsonBody(req, vaccineCompletionSchema, { maxBytes: 8192 });
-          const vaccine = db.vaccines.find((row) => row.id === vaccineId);
-          if (!vaccine) {
-            sendJson(res, { error: "Vaccine not found" }, 404);
-            return;
+          try {
+            const body = await parseJsonBody(req, vaccineCompletionSchema, { maxBytes: 8192 });
+            const vaccine = db.vaccines.find((row) => row.id === vaccineId);
+            if (!vaccine) {
+              sendJson(res, { error: "Vaccine not found" }, 404);
+              return;
+            }
+            const existing = db.vaccineRecords.find((row) => row.child_id === childId && row.vaccine_id === vaccineId);
+            if (existing) {
+              sendJson(res, { id: String(existing.id), childId: String(existing.child_id), vaccineId: String(existing.vaccine_id), vaccineName: existing.vaccine_name, completedDate: existing.completed_date, centerName: existing.center_name, notes: existing.notes });
+              return;
+            }
+            const records = db.vaccineRecords;
+            const record: VaccineRecordRow = {
+              id: nextId(records),
+              child_id: childId,
+              vaccine_id: vaccineId,
+              vaccine_name: vaccine.name,
+              completed_date: body.completedDate || toIsoDate(new Date()),
+              center_name: body.centerName || null,
+              notes: body.notes || null,
+              created_at: new Date().toISOString(),
+            };
+            records.push(record);
+            writeJsonArray(tableFiles.vaccineRecords, records);
+            sendJson(res, { id: String(record.id), childId: String(record.child_id), vaccineId: String(record.vaccine_id), vaccineName: record.vaccine_name, completedDate: record.completed_date, centerName: record.center_name, notes: record.notes });
+          } catch (error) {
+            sendKnownError(res, error, "Unable to complete vaccine");
           }
-          const existing = db.vaccineRecords.find((row) => row.child_id === childId && row.vaccine_id === vaccineId);
-          if (existing) {
-            sendJson(res, { id: String(existing.id), childId: String(existing.child_id), vaccineId: String(existing.vaccine_id), vaccineName: existing.vaccine_name, completedDate: existing.completed_date, centerName: existing.center_name, notes: existing.notes });
-            return;
-          }
-          const records = db.vaccineRecords;
-          const record: VaccineRecordRow = {
-            id: nextId(records),
-            child_id: childId,
-            vaccine_id: vaccineId,
-            vaccine_name: vaccine.name,
-            completed_date: body.completedDate || toIsoDate(new Date()),
-            center_name: body.centerName || null,
-            notes: body.notes || null,
-            created_at: new Date().toISOString(),
-          };
-          records.push(record);
-          writeJsonArray(tableFiles.vaccineRecords, records);
-          sendJson(res, { id: String(record.id), childId: String(record.child_id), vaccineId: String(record.vaccine_id), vaccineName: record.vaccine_name, completedDate: record.completed_date, centerName: record.center_name, notes: record.notes });
           return;
         }
 
@@ -1390,51 +1410,55 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
         }
 
         if (method === "POST" && pathname === "/api/assistant/query") {
-          const body = await parseJsonBody(req, assistantQuerySchema, { maxBytes: 8192 });
+          try {
+            const body = await parseJsonBody(req, assistantQuerySchema, { maxBytes: 8192 });
 
-          const childId = typeof body.childId === "string" && body.childId.trim() ? body.childId.trim() : null;
-          if (childId && !getOwnedChild(db, String(sessionUser.id), childId)) {
-            sendJson(res, { error: "Child not found" }, 404);
-            return;
+            const childId = typeof body.childId === "string" && body.childId.trim() ? body.childId.trim() : null;
+            if (childId && !getOwnedChild(db, String(sessionUser.id), childId)) {
+              sendJson(res, { error: "Child not found" }, 404);
+              return;
+            }
+            const ownedChildren = getOwnedChildren(db, String(sessionUser.id));
+            const child = childId ? getOwnedChild(db, String(sessionUser.id), childId) : ownedChildren[0] ?? null;
+            const fallbackIntent = detectIntent(body.message) as AssistantIntent;
+            const rawMessage = body.rawMessage?.trim() || body.message.trim();
+            const nearestCenters = [...db.centers]
+              .sort((a, b) => {
+                if (body.lat == null || body.lng == null || a.lat == null || a.lng == null || b.lat == null || b.lng == null) return 0;
+                return haversine(body.lat, body.lng, a.lat, a.lng) - haversine(body.lat, body.lng, b.lat, b.lng);
+              })
+              .slice(0, 5);
+            const childSchedule = child ? computeSchedule(child, db) : null;
+            const liveBookings = child
+              ? listSharedBookings(String(child.id), String(sessionUser.id))
+              : listSharedBookings(undefined, String(sessionUser.id));
+            const geminiResponse = await generateGeminiAssistantReply({
+              rawMessage,
+              appLanguage: body.language || "en",
+              child,
+              childSchedule,
+              nearestCenters,
+              liveBookings,
+              fallbackIntent,
+            });
+            const fallbackResponse = buildAssistantFallback(fallbackIntent, body.language || "en", child);
+            const finalResponse = geminiResponse ?? fallbackResponse;
+            const intent = finalResponse.intent;
+
+            const response = {
+              intent,
+              message: finalResponse.message,
+              type: finalResponse.type,
+              action_data: buildAssistantActionData(intent, body, nearestCenters, child, childSchedule),
+              suggestions: finalResponse.suggestions,
+              language: body.language || "en",
+            };
+
+            persistAssistantMessages(sessionUser.id, rawMessage, String(response.message || ""), db);
+            sendJson(res, response);
+          } catch (error) {
+            sendKnownError(res, error, "Unable to answer assistant query");
           }
-          const ownedChildren = getOwnedChildren(db, String(sessionUser.id));
-          const child = childId ? getOwnedChild(db, String(sessionUser.id), childId) : ownedChildren[0] ?? null;
-          const fallbackIntent = detectIntent(body.message) as AssistantIntent;
-          const rawMessage = body.rawMessage?.trim() || body.message.trim();
-          const nearestCenters = [...db.centers]
-            .sort((a, b) => {
-              if (body.lat == null || body.lng == null || a.lat == null || a.lng == null || b.lat == null || b.lng == null) return 0;
-              return haversine(body.lat, body.lng, a.lat, a.lng) - haversine(body.lat, body.lng, b.lat, b.lng);
-            })
-            .slice(0, 5);
-          const childSchedule = child ? computeSchedule(child, db) : null;
-          const liveBookings = child
-            ? listSharedBookings(String(child.id), String(sessionUser.id))
-            : listSharedBookings(undefined, String(sessionUser.id));
-          const geminiResponse = await generateGeminiAssistantReply({
-            rawMessage,
-            appLanguage: body.language || "en",
-            child,
-            childSchedule,
-            nearestCenters,
-            liveBookings,
-            fallbackIntent,
-          });
-          const fallbackResponse = buildAssistantFallback(fallbackIntent, body.language || "en", child);
-          const finalResponse = geminiResponse ?? fallbackResponse;
-          const intent = finalResponse.intent;
-
-          const response = {
-            intent,
-            message: finalResponse.message,
-            type: finalResponse.type,
-            action_data: buildAssistantActionData(intent, body, nearestCenters, child, childSchedule),
-            suggestions: finalResponse.suggestions,
-            language: body.language || "en",
-          };
-
-          persistAssistantMessages(sessionUser.id, rawMessage, String(response.message || ""), db);
-          sendJson(res, response);
           return;
         }
 

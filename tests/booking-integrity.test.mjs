@@ -144,6 +144,21 @@ async function seedBookingFixtures(overrides = {}) {
         pincode: "560001",
         distance: "1.0 km",
       },
+      {
+        id: "center-2",
+        name: "Backup PHC",
+        address: "2 Health Road",
+        type: "phc",
+        is_free: true,
+        cost: "Free",
+        phone: "0800000001",
+        vaccines_available: "BCG, DPT (1st dose)",
+        lat: 12.91,
+        lng: 77.61,
+        open_hours: "9 AM - 5 PM",
+        pincode: "560002",
+        distance: "2.0 km",
+      },
     ],
     "bookings.json": [],
     "vaccine_records.json": [],
@@ -170,6 +185,17 @@ async function seedBookingFixtures(overrides = {}) {
         booked: 0,
         created_at: "2026-08-26T10:21:00.000Z",
       },
+      {
+        id: "slot-3",
+        center_id: "center-2",
+        center_name: "Backup PHC",
+        date: "2026-09-11",
+        start_time: "09:00 AM",
+        end_time: "10:00 AM",
+        capacity: 2,
+        booked: 0,
+        created_at: "2026-08-26T10:22:00.000Z",
+      },
     ],
     "conversations.json": [],
     "messages.json": [],
@@ -178,6 +204,39 @@ async function seedBookingFixtures(overrides = {}) {
 }
 
 const parent1Cookie = sessionCookie(1);
+
+test("schema-validated routes return stable JSON 4xx responses for malformed or oversized bodies", async () => {
+  await seedBookingFixtures();
+
+  for (const { method, route } of [
+    { method: "POST", route: "/api/voice/stt" },
+    { method: "POST", route: "/api/voice/tts" },
+    { method: "PUT", route: "/api/users/profile" },
+    { method: "POST", route: "/api/children" },
+    { method: "POST", route: "/api/children/11/vaccines/1/complete" },
+    { method: "POST", route: "/api/assistant/query" },
+  ]) {
+    const response = await request(method, route, {
+      rawBody: "{bad json",
+      cookie: parent1Cookie,
+      headers: { "content-type": "application/json" },
+    });
+    assert.equal(response.status, 400, route);
+    assert.equal(typeof response.body?.error, "string", route);
+  }
+
+  const oversizedVoice = await request("POST", "/api/voice/tts", {
+    body: { text: "x".repeat(9000), languageCode: "en-IN" },
+    cookie: parent1Cookie,
+  });
+  assert.equal(oversizedVoice.status, 413);
+
+  const oversizedAssistant = await request("POST", "/api/assistant/query", {
+    body: { message: "x".repeat(9000), language: "en" },
+    cookie: parent1Cookie,
+  });
+  assert.equal(oversizedAssistant.status, 413);
+});
 
 test("rejects malformed JSON and oversized booking bodies", async () => {
   await seedBookingFixtures();
@@ -206,6 +265,17 @@ test("rejects malformed JSON and oversized booking bodies", async () => {
 
 test("rejects invalid booking identifiers and schedules", async () => {
   await seedBookingFixtures();
+
+  const missingVaccine = await request("POST", "/api/bookings", {
+    body: {
+      childId: "11",
+      centerId: "center-1",
+      date: "2026-09-10",
+      time: "09:00 AM - 10:00 AM",
+    },
+    cookie: parent1Cookie,
+  });
+  assert.equal(missingVaccine.status, 400);
 
   const invalidCenter = await request("POST", "/api/bookings", {
     body: {
@@ -299,6 +369,35 @@ test("rejects duplicate active bookings for the same child and slot", async () =
     cookie: parent1Cookie,
   });
   assert.equal(duplicate.status, 409);
+});
+
+test("allows the same child and time at a different center", async () => {
+  await seedBookingFixtures();
+
+  const first = await request("POST", "/api/bookings", {
+    body: {
+      childId: "11",
+      vaccineId: "1",
+      centerId: "center-1",
+      date: "2026-09-11",
+      time: "09:00 AM - 10:00 AM",
+    },
+    cookie: parent1Cookie,
+  });
+  assert.equal(first.status, 201);
+
+  const second = await request("POST", "/api/bookings", {
+    body: {
+      childId: "11",
+      vaccineId: "1",
+      centerId: "center-2",
+      date: "2026-09-11",
+      time: "09:00 AM - 10:00 AM",
+    },
+    cookie: parent1Cookie,
+  });
+  assert.equal(second.status, 201);
+  assert.equal(second.body.centerId, "center-2");
 });
 
 test("replays the original booking for the same idempotency key", async () => {
