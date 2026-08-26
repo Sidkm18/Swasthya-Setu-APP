@@ -3,9 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const repoRoot = new URL("..", import.meta.url);
+const repoRootPath = fileURLToPath(repoRoot);
 const repositoryModuleUrl = new URL("../shared/db/sqliteRepository.js", import.meta.url);
 
 function createTempDir(prefix) {
@@ -194,6 +196,40 @@ test("repository rolls back failed transactions", async () => {
   rmSync(tempDir, { recursive: true, force: true });
 });
 
+test("user-table updates preserve dependent rows for other tables", async () => {
+  const tempDir = createTempDir("swasthya-storage-dependents-");
+  const databasePath = path.join(tempDir, "dependents.sqlite");
+  const seedDataDir = path.join(tempDir, "seed");
+  cloneSeedData(seedDataDir);
+
+  const { openRepository } = await import("../shared/db/sqliteRepository.js");
+  const repository = openRepository({ databasePath, seedDataDir, demoMode: true });
+  await repository.resetFromSeed();
+
+  const beforeChildren = await repository.children.list();
+  const beforeBookings = await repository.bookings.list();
+  const beforeConversations = await repository.conversations.list();
+  const beforeMessages = await repository.messages.list();
+
+  await repository.transaction(async (tx) => {
+    const nextId = await tx.users.nextNumericId();
+    await tx.users.insert({
+      id: nextId,
+      name: "Additional Demo Parent",
+      phone: "9876500000",
+      language: "en",
+      notifications_enabled: true,
+      created_at: new Date().toISOString(),
+    });
+  });
+
+  assert.equal((await repository.children.list()).length, beforeChildren.length);
+  assert.equal((await repository.bookings.list()).length, beforeBookings.length);
+  assert.equal((await repository.conversations.list()).length, beforeConversations.length);
+  assert.equal((await repository.messages.list()).length, beforeMessages.length);
+  rmSync(tempDir, { recursive: true, force: true });
+});
+
 test("repository serializes concurrent transactions without lost updates", async () => {
   const tempDir = createTempDir("swasthya-storage-serial-");
   const databasePath = path.join(tempDir, "serial.sqlite");
@@ -254,6 +290,27 @@ test("repository rejects malformed configured seed data clearly", async () => {
 
   await assert.rejects(repository.resetFromSeed(), /users\.json|malformed|invalid/i);
   rmSync(tempDir, { recursive: true, force: true });
+});
+
+test("relative file DATABASE_URL paths resolve inside the repository runtime directory", async () => {
+  const { resolveRepositoryConfig } = await import("../shared/db/sqliteRepository.js");
+  const config = resolveRepositoryConfig({
+    databaseUrl: "file:.runtime/sqlite/test-file-url.sqlite",
+    demoMode: true,
+  });
+
+  assert.equal(config.databasePath, path.join(repoRootPath, ".runtime", "sqlite", "test-file-url.sqlite"));
+});
+
+test("TypeScript sqlite repository entrypoint typechecks without circular aliases", async () => {
+  execFileSync(
+    "pnpm",
+    ["exec", "tsc", "--noEmit", "--pretty", "false", "shared/db/sqliteRepository.ts"],
+    {
+      cwd: repoRoot,
+      stdio: "pipe",
+    },
+  );
 });
 
 test("repository requires DATABASE_URL outside local or demo mode", async () => {

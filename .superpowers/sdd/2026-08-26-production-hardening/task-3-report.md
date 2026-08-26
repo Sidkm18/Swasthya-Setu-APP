@@ -30,3 +30,18 @@ Implemented durable repository storage and committed it in the shared repository
 - The production storage boundary now fails closed without `DATABASE_URL`, but the only implemented durable adapter in this task is SQLite/file-backed storage. A hosted remote adapter is still future work.
 - The TypeScript repository entrypoint currently re-exports the committed JavaScript repository implementation for parity; Task 6 is still responsible for making TypeScript the backend runtime source of truth.
 - The unrelated dirty `data/integrity_devices.json` worktree change was preserved and must stay out of the Task 3 commit.
+
+## Fix round 1
+
+- Replaced the normal transaction flush path in `shared/db/sqliteRepository.js` with row-wise upserts plus reverse-order stale-row deletes, so editing `users` no longer wipes dependent `children`, `bookings`, `conversations`, or `messages` unless those parent rows are intentionally removed.
+- Fixed `file:` `DATABASE_URL` parsing so relative paths resolve from the repository runtime base instead of the filesystem root, matching `sqlite:` relative-path behavior.
+- Replaced the circular self-reexport in `shared/db/sqliteRepository.ts` with an explicit declaration-only TypeScript facade that matches the JavaScript runtime API without changing runtime behavior.
+- Extended `tests/storage.test.mjs` with regressions for dependent-row preservation, relative `file:` URL resolution, and focused TypeScript entrypoint compilation.
+
+### Fix round 1 verification
+
+- Red run before fixes: `node --test tests/storage.test.mjs` — failed on dependent-row preservation, relative `file:` URL resolution, and the focused TS entrypoint compile check.
+- Green run after fixes: `node --test tests/storage.test.mjs` — passed, 10/10.
+- Focused TS verification: `pnpm exec tsc --noEmit --pretty false shared/db/sqliteRepository.ts` — passed.
+- Requested repo-wide check: `pnpm typecheck` — still fails on pre-existing Task 6 and app-level TypeScript issues, but it no longer reports any `shared/db/sqliteRepository.ts` circular alias errors.
+- Requested build check: `pnpm build` — passed with the same pre-existing sourcemap and large-chunk warnings.

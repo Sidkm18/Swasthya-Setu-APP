@@ -80,15 +80,26 @@ function toInteger(value) {
   return Number.isFinite(numeric) ? numeric : null;
 }
 
+function resolveDatabasePath(databasePath) {
+  if (!databasePath) {
+    return defaultSqliteDatabasePath;
+  }
+  return path.isAbsolute(databasePath) ? databasePath : path.resolve(repoRoot, databasePath);
+}
+
 function parseSqliteDatabaseUrl(databaseUrl) {
   if (databaseUrl.startsWith("sqlite://")) {
-    return decodeURIComponent(databaseUrl.slice("sqlite://".length));
+    return resolveDatabasePath(decodeURIComponent(databaseUrl.slice("sqlite://".length)));
   }
   if (databaseUrl.startsWith("sqlite:")) {
-    return decodeURIComponent(databaseUrl.slice("sqlite:".length));
+    return resolveDatabasePath(decodeURIComponent(databaseUrl.slice("sqlite:".length)));
   }
   if (databaseUrl.startsWith("file:")) {
-    return decodeURIComponent(new URL(databaseUrl).pathname);
+    const filePath = databaseUrl.slice("file:".length);
+    if (filePath.startsWith("//")) {
+      return decodeURIComponent(new URL(databaseUrl).pathname);
+    }
+    return resolveDatabasePath(decodeURIComponent(filePath));
   }
   throw new Error(`Unsupported DATABASE_URL adapter '${databaseUrl}'. Only sqlite/file URLs are currently supported.`);
 }
@@ -112,7 +123,7 @@ export function resolveRepositoryConfig(options = {}) {
 
   const databasePath = databaseUrl
     ? parseSqliteDatabaseUrl(databaseUrl)
-    : sqliteDatabasePath || defaultSqliteDatabasePath;
+    : resolveDatabasePath(sqliteDatabasePath || defaultSqliteDatabasePath);
 
   return {
     databasePath: path.resolve(databasePath),
@@ -273,6 +284,7 @@ function tableDefinitions(state) {
   return {
     users: {
       table: "users",
+      primaryKey: "id",
       orderBy: "id",
       insertColumns: ["id", "name", "phone", "language", "notifications_enabled", "created_at", "payload"],
       params(row) {
@@ -289,6 +301,7 @@ function tableDefinitions(state) {
     },
     vaccines: {
       table: "vaccines",
+      primaryKey: "id",
       orderBy: "id",
       insertColumns: ["id", "name", "age_weeks", "age_label", "is_mandatory", "description", "side_effects", "diseases", "payload"],
       params(row) {
@@ -307,6 +320,7 @@ function tableDefinitions(state) {
     },
     centers: {
       table: "centers",
+      primaryKey: "id",
       orderBy: "name, id",
       insertColumns: ["id", "name", "address", "type", "pincode", "payload"],
       params(row) {
@@ -315,6 +329,7 @@ function tableDefinitions(state) {
     },
     children: {
       table: "children",
+      primaryKey: "id",
       orderBy: "id",
       insertColumns: ["id", "user_id", "name", "dob", "gender", "blood_group", "created_at", "payload"],
       params(row) {
@@ -332,6 +347,7 @@ function tableDefinitions(state) {
     },
     bookings: {
       table: "bookings",
+      primaryKey: "id",
       orderBy: "legacy_numeric_id, created_at, appointment_id",
       insertColumns: [
         "id",
@@ -375,6 +391,7 @@ function tableDefinitions(state) {
     },
     slots: {
       table: "slots",
+      primaryKey: "id",
       orderBy: "date, start_time, id",
       insertColumns: ["id", "center_id", "center_name", "date", "start_time", "end_time", "capacity", "booked", "created_at", "payload"],
       params(row) {
@@ -394,6 +411,7 @@ function tableDefinitions(state) {
     },
     vaccineRecords: {
       table: "vaccine_records",
+      primaryKey: "id",
       orderBy: "completed_date, legacy_numeric_id, id",
       insertColumns: ["id", "legacy_numeric_id", "child_id", "vaccine_id", "vaccine_name", "completed_date", "center_name", "appointment_id", "created_at", "payload"],
       params(row) {
@@ -413,6 +431,7 @@ function tableDefinitions(state) {
     },
     conversations: {
       table: "conversations",
+      primaryKey: "id",
       orderBy: "id",
       insertColumns: ["id", "user_id", "child_id", "title", "created_at", "payload"],
       params(row) {
@@ -421,6 +440,7 @@ function tableDefinitions(state) {
     },
     messages: {
       table: "messages",
+      primaryKey: "id",
       orderBy: "id",
       insertColumns: ["id", "conversation_id", "user_id", "role", "created_at", "payload"],
       params(row) {
@@ -429,6 +449,7 @@ function tableDefinitions(state) {
     },
     integrityBatches: {
       table: "integrity_batches",
+      primaryKey: "id",
       orderBy: "id",
       insertColumns: ["id", "payload"],
       params(row) {
@@ -437,6 +458,7 @@ function tableDefinitions(state) {
     },
     integrityVials: {
       table: "integrity_vials",
+      primaryKey: "id",
       orderBy: "id",
       insertColumns: ["id", "batch_id", "status", "payload"],
       params(row) {
@@ -445,6 +467,7 @@ function tableDefinitions(state) {
     },
     integrityDevices: {
       table: "integrity_devices",
+      primaryKey: "id",
       orderBy: "id",
       insertColumns: ["id", "batch_id", "vial_id", "status", "last_seen_at", "payload"],
       params(row) {
@@ -453,6 +476,7 @@ function tableDefinitions(state) {
     },
     integrityReadings: {
       table: "integrity_readings",
+      primaryKey: "id",
       orderBy: "timestamp, id",
       insertColumns: ["id", "device_id", "timestamp", "payload"],
       params(row) {
@@ -461,6 +485,7 @@ function tableDefinitions(state) {
     },
     integrityAnomalies: {
       table: "integrity_anomalies",
+      primaryKey: "id",
       orderBy: "detected_at, id",
       insertColumns: ["id", "device_id", "affected_batch_id", "affected_vial_id", "status", "detected_at", "payload"],
       params(row) {
@@ -477,6 +502,7 @@ function tableDefinitions(state) {
     },
     integrityProvenance: {
       table: "integrity_provenance",
+      primaryKey: "id",
       orderBy: "timestamp, id",
       insertColumns: ["id", "entity_id", "timestamp", "payload"],
       params(row) {
@@ -485,6 +511,7 @@ function tableDefinitions(state) {
     },
     integrityVerifications: {
       table: "integrity_verifications",
+      primaryKey: "id",
       orderBy: "scanned_at, id",
       insertColumns: ["id", "vial_id", "batch_id", "scanned_at", "payload"],
       params(row) {
@@ -492,6 +519,69 @@ function tableDefinitions(state) {
       },
     },
   };
+}
+
+function getPrimaryKey(definition) {
+  return definition.primaryKey || "id";
+}
+
+function getPrimaryKeyKey(value) {
+  return String(value);
+}
+
+function createUpsertStatement(db, definition) {
+  const placeholders = definition.insertColumns.map(() => "?").join(", ");
+  const primaryKey = getPrimaryKey(definition);
+  const updateColumns = definition.insertColumns.filter((column) => column !== primaryKey);
+  const updateClause = updateColumns.map((column) => `${column} = excluded.${column}`).join(", ");
+  return db.prepare(
+    `INSERT INTO ${definition.table} (${definition.insertColumns.join(", ")}) VALUES (${placeholders}) ` +
+      `ON CONFLICT(${primaryKey}) DO UPDATE SET ${updateClause}`,
+  );
+}
+
+function syncDirtyTables(db, state, dirtyTables) {
+  const definitions = tableDefinitions(state);
+  const deletesByTable = new Map();
+
+  for (const tableName of orderedTableNames) {
+    if (!dirtyTables.has(tableName)) {
+      continue;
+    }
+    const definition = definitions[tableName];
+    const primaryKey = getPrimaryKey(definition);
+    const desiredRows = state[tableName].map((row) => normalizeTableRow(tableName, row, state));
+    const desiredKeys = new Set(desiredRows.map((row) => getPrimaryKeyKey(row[primaryKey])));
+    const existingRows = db.prepare(`SELECT ${primaryKey} AS value FROM ${definition.table}`).all();
+
+    if (desiredRows.length) {
+      const statement = createUpsertStatement(db, definition);
+      for (const row of desiredRows) {
+        statement.run(...definition.params(row));
+      }
+    }
+
+    deletesByTable.set(
+      tableName,
+      existingRows
+        .map((row) => row.value)
+        .filter((value) => !desiredKeys.has(getPrimaryKeyKey(value))),
+    );
+  }
+
+  for (const tableName of [...orderedTableNames].reverse()) {
+    if (!dirtyTables.has(tableName)) {
+      continue;
+    }
+    const staleValues = deletesByTable.get(tableName) || [];
+    if (!staleValues.length) {
+      continue;
+    }
+    const definition = definitions[tableName];
+    const primaryKey = getPrimaryKey(definition);
+    const placeholders = staleValues.map(() => "?").join(", ");
+    db.prepare(`DELETE FROM ${definition.table} WHERE ${primaryKey} IN (${placeholders})`).run(...staleValues);
+  }
 }
 
 function createCollection(tableName, state, dirtyTables) {
@@ -580,24 +670,7 @@ function createTransactionContext(db) {
     context[tableName] = createCollection(tableName, state, dirtyTables);
   }
   context.flush = () => {
-    const definitions = tableDefinitions(state);
-    for (const tableName of orderedTableNames) {
-      if (!dirtyTables.has(tableName)) {
-        continue;
-      }
-      const definition = definitions[tableName];
-      db.exec(`DELETE FROM ${definition.table}`);
-      if (!state[tableName].length) {
-        continue;
-      }
-      const placeholders = definition.insertColumns.map(() => "?").join(", ");
-      const statement = db.prepare(
-        `INSERT INTO ${definition.table} (${definition.insertColumns.join(", ")}) VALUES (${placeholders})`,
-      );
-      for (const row of state[tableName]) {
-        statement.run(...definition.params(normalizeTableRow(tableName, row, state)));
-      }
-    }
+    syncDirtyTables(db, state, dirtyTables);
   };
   return context;
 }
@@ -618,24 +691,7 @@ function createTransactionContextSync(db) {
     context[tableName] = createCollectionSync(tableName, state, dirtyTables);
   }
   context.flush = () => {
-    const definitions = tableDefinitions(state);
-    for (const tableName of orderedTableNames) {
-      if (!dirtyTables.has(tableName)) {
-        continue;
-      }
-      const definition = definitions[tableName];
-      db.exec(`DELETE FROM ${definition.table}`);
-      if (!state[tableName].length) {
-        continue;
-      }
-      const placeholders = definition.insertColumns.map(() => "?").join(", ");
-      const statement = db.prepare(
-        `INSERT INTO ${definition.table} (${definition.insertColumns.join(", ")}) VALUES (${placeholders})`,
-      );
-      for (const row of state[tableName]) {
-        statement.run(...definition.params(normalizeTableRow(tableName, row, state)));
-      }
-    }
+    syncDirtyTables(db, state, dirtyTables);
   };
   return context;
 }
