@@ -122,6 +122,8 @@ type WorkflowDb = {
   slots: SlotRow[];
 };
 
+type OwnershipDb = Pick<WorkflowDb, "users" | "children" | "bookings">;
+
 export type PortalUser = {
   id: string;
   name: string;
@@ -409,6 +411,32 @@ function generateSecretCode(referenceId: string): string {
 
 function getPrimaryUser(db: WorkflowDb): UserRow | undefined {
   return db.users[0];
+}
+
+function getUserById(db: OwnershipDb, sessionUserId: string | number): UserRow | undefined {
+  return db.users.find((user) => String(user.id) === String(sessionUserId));
+}
+
+export function getOwnedChildren(db: OwnershipDb, sessionUserId: string | number): ChildRow[] {
+  return db.children.filter((child) => String(child.user_id) === String(sessionUserId));
+}
+
+export function getOwnedChild(db: OwnershipDb, sessionUserId: string | number, childId: string): ChildRow | null {
+  return (
+    db.children.find(
+      (child) =>
+        String(child.id) === String(childId) &&
+        String(child.user_id) === String(sessionUserId),
+    ) ?? null
+  );
+}
+
+export function getOwnedBooking(db: OwnershipDb, sessionUserId: string | number, bookingId: string): BookingRow | null {
+  const booking = db.bookings.find(
+    (row) => row.appointment_id === bookingId || String(row.id) === String(bookingId),
+  );
+  if (!booking) return null;
+  return getOwnedChild(db, sessionUserId, String(booking.child_id)) ? booking : null;
 }
 
 function findChild(db: WorkflowDb, childId: string): ChildRow | undefined {
@@ -716,14 +744,17 @@ function upsertVaccinationRecord(db: WorkflowDb, booking: BookingRow): WorkflowD
   };
 }
 
-function createBookingRow(db: WorkflowDb, input: BookingCreateInput): BookingRow {
-  const child = findChild(db, input.childId);
+function createBookingRow(db: WorkflowDb, input: BookingCreateInput, sessionUserId: string): BookingRow {
+  const child = getOwnedChild(db, sessionUserId, input.childId);
   if (!child) {
     throw new Error("Child not found");
   }
 
   const vaccine = findVaccine(db, input.vaccineId, input.vaccineName);
-  const user = getPrimaryUser(db);
+  const user = getUserById(db, sessionUserId);
+  if (!user) {
+    throw new Error("Authenticated user not found");
+  }
   const center = findCenter(db, input.centerId, input.centerName);
   const now = nowIso();
   const appointmentId = generateAppointmentId();
@@ -743,8 +774,8 @@ function createBookingRow(db: WorkflowDb, input: BookingCreateInput): BookingRow
     appointment_id: appointmentId,
     created_at: now,
     updated_at: now,
-    parent_name: user?.name || "Parent / Guardian",
-    parent_phone: user?.phone || "",
+    parent_name: user.name || "Parent / Guardian",
+    parent_phone: user.phone || "",
     center_address: input.centerAddress || center?.address || "",
     center_city: input.centerCity || "",
     session_site: input.sessionSite || input.centerName || center?.name || "",
@@ -752,29 +783,30 @@ function createBookingRow(db: WorkflowDb, input: BookingCreateInput): BookingRow
     secret_code: generateSecretCode(referenceId),
     child_dob: child.dob,
     child_gender: child.gender,
-    language: user?.language || "en",
+    language: user.language || "en",
   };
 }
 
-export function listSharedBookings(childId?: string): SharedBooking[] {
+export function listSharedBookings(childId?: string, sessionUserId?: string): SharedBooking[] {
   const db = readDb();
   return db.bookings
+    .filter((booking) => !sessionUserId || Boolean(getOwnedChild(db, sessionUserId, String(booking.child_id))))
     .filter((booking) => !childId || String(booking.child_id) === String(childId))
     .sort(compareByCreatedDesc)
     .map(toSharedBooking);
 }
 
-export function getSharedBooking(id: string): SharedBooking | null {
+export function getSharedBooking(id: string, sessionUserId?: string): SharedBooking | null {
   const db = readDb();
-  const booking = db.bookings.find(
-    (row) => row.appointment_id === id || String(row.id) === id,
-  );
+  const booking = sessionUserId
+    ? getOwnedBooking(db, sessionUserId, id)
+    : db.bookings.find((row) => row.appointment_id === id || String(row.id) === id) ?? null;
   return booking ? toSharedBooking(booking) : null;
 }
 
-export function createSharedBooking(input: BookingCreateInput): SharedBooking {
+export function createSharedBooking(input: BookingCreateInput, sessionUserId: string): SharedBooking {
   const db = readDb();
-  const booking = createBookingRow(db, input);
+  const booking = createBookingRow(db, input, sessionUserId);
   const bookings = [...db.bookings, booking];
   const slots = ensureSlotForBooking(db.slots, booking);
   writeBookings(bookings);
@@ -782,7 +814,7 @@ export function createSharedBooking(input: BookingCreateInput): SharedBooking {
   return toSharedBooking(booking);
 }
 
-export function cancelSharedBooking(id: string, input: BookingCancelInput = {}): SharedBooking {
+export function cancelSharedBooking(id: string, input: BookingCancelInput = {}, sessionUserId?: string): SharedBooking {
   const db = readDb();
   const bookings = [...db.bookings];
   const bookingIndex = getBookingIndex(bookings, id);
@@ -791,6 +823,9 @@ export function cancelSharedBooking(id: string, input: BookingCancelInput = {}):
   }
 
   const existing = bookings[bookingIndex];
+  if (sessionUserId && !getOwnedChild(db, sessionUserId, String(existing.child_id))) {
+    throw new Error("Appointment not found");
+  }
   if (["completed", "cancelled", "rescheduled"].includes(existing.status)) {
     throw new Error(`Cannot cancel appointment with status '${existing.status}'.`);
   }
@@ -810,7 +845,7 @@ export function cancelSharedBooking(id: string, input: BookingCancelInput = {}):
   return toSharedBooking(updated);
 }
 
-export function rescheduleSharedBooking(id: string, input: BookingRescheduleInput) {
+export function rescheduleSharedBooking(id: string, input: BookingRescheduleInput, sessionUserId?: string) {
   const db = readDb();
   const bookings = [...db.bookings];
   const bookingIndex = getBookingIndex(bookings, id);
@@ -819,6 +854,9 @@ export function rescheduleSharedBooking(id: string, input: BookingRescheduleInpu
   }
 
   const existing = bookings[bookingIndex];
+  if (sessionUserId && !getOwnedChild(db, sessionUserId, String(existing.child_id))) {
+    throw new Error("Appointment not found");
+  }
   if (!["booked", "pending", "checked_in"].includes(existing.status)) {
     throw new Error(`Cannot reschedule appointment with status '${existing.status}'.`);
   }

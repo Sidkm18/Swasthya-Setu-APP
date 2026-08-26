@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { cancelSharedBooking, createSharedBooking, getSharedBooking, listSharedBookings, rescheduleSharedBooking, } from "../shared/appointmentWorkflow.js";
+import { cancelSharedBooking, createSharedBooking, getOwnedChild, getOwnedChildren, getSharedBooking, listSharedBookings, rescheduleSharedBooking, } from "../shared/appointmentWorkflow.js";
 import { fetchHardwareMiddlewareInfo, getHardwareMiddlewareConfig, lookupHardwareContainerPin, } from "../shared/hardwareMiddleware.js";
 import { getDataFilePath } from "../shared/runtimeData.js";
 import { writeJsonAtomicSync } from "../shared/jsonStore.js";
@@ -574,25 +574,25 @@ async function generateGeminiAssistantReply(input) {
         return null;
     }
 }
-function persistAssistantMessages(userText, assistantText, db) {
+function persistAssistantMessages(userId, userText, assistantText, db) {
     let conversations = db.conversations;
     let messages = db.messages;
-    if (conversations.length === 0) {
-        conversations = [
-            {
-                id: 1,
-                title: "Local Assistant Session",
-                created_at: new Date().toISOString(),
-            },
-        ];
+    let conversation = conversations.find((row) => String(row.user_id) === String(userId)) ?? null;
+    if (!conversation) {
+        conversation = {
+            id: nextId(conversations),
+            user_id: Number(userId),
+            title: "Local Assistant Session",
+            created_at: new Date().toISOString(),
+        };
+        conversations = [...conversations, conversation];
         writeJsonArray(tableFiles.conversations, conversations);
     }
-    const conversationId = conversations[0].id;
     const baseId = nextId(messages);
     messages = [
         ...messages,
-        { id: baseId, conversation_id: conversationId, role: "user", content: userText, created_at: new Date().toISOString() },
-        { id: baseId + 1, conversation_id: conversationId, role: "ai", content: assistantText, created_at: new Date().toISOString() },
+        { id: baseId, conversation_id: conversation.id, user_id: Number(userId), role: "user", content: userText, created_at: new Date().toISOString() },
+        { id: baseId + 1, conversation_id: conversation.id, user_id: Number(userId), role: "ai", content: assistantText, created_at: new Date().toISOString() },
     ];
     writeJsonArray(tableFiles.messages, messages);
 }
@@ -831,14 +831,12 @@ export async function handleApiRequest(req, res) {
     }
     if (method === "GET" && pathname === "/api/bookings") {
         const childId = url?.searchParams.get("childId") || undefined;
-        const bookings = listSharedBookings(childId);
-        const visible = sessionUser ? bookings.filter((booking) => db.children.some((child) => String(child.id) === booking.childId && child.user_id === sessionUser.id)) : bookings;
-        sendJson(res, visible);
+        sendJson(res, listSharedBookings(childId, String(sessionUser.id)));
         return;
     }
     if (method === "POST" && pathname === "/api/bookings") {
         const body = (await parseBody(req));
-        const ownedBookingChild = db.children.find((child) => String(child.id) === String(body.childId) && (!sessionUser || child.user_id === sessionUser.id));
+        const ownedBookingChild = getOwnedChild(db, String(sessionUser.id), String(body.childId || ""));
         if (!ownedBookingChild) { sendJson(res, { error: "Child not found" }, 404); return; }
         if (!body.childId || !body.centerId || !body.date || !body.time) {
             sendJson(res, { error: "childId, centerId, date, and time are required" }, 400);
@@ -856,7 +854,7 @@ export async function handleApiRequest(req, res) {
                 sessionSite: body.sessionSite,
                 date: body.date,
                 time: body.time,
-            });
+            }, String(sessionUser.id));
             sendJson(res, booking, 201);
         }
         catch (error) {
@@ -868,9 +866,8 @@ export async function handleApiRequest(req, res) {
     if (bookingMatch) {
         const bookingId = decodeURIComponent(bookingMatch[1]);
         if (method === "GET") {
-            const booking = getSharedBooking(bookingId);
-            const ownedBooking = booking && db.children.some((child) => String(child.id) === booking.childId && (!sessionUser || child.user_id === sessionUser.id));
-            if (!booking || !ownedBooking) {
+            const booking = getSharedBooking(bookingId, String(sessionUser.id));
+            if (!booking) {
                 sendJson(res, { error: "Booking not found" }, 404);
                 return;
             }
@@ -878,16 +875,15 @@ export async function handleApiRequest(req, res) {
             return;
         }
         if (method === "DELETE") {
-            const booking = getSharedBooking(bookingId);
-            const ownedBooking = booking && db.children.some((child) => String(child.id) === booking.childId && (!sessionUser || child.user_id === sessionUser.id));
-            if (!booking || !ownedBooking) { sendJson(res, { error: "Booking not found" }, 404); return; }
+            const booking = getSharedBooking(bookingId, String(sessionUser.id));
+            if (!booking) { sendJson(res, { error: "Booking not found" }, 404); return; }
             const body = (await parseBody(req));
             try {
                 cancelSharedBooking(bookingId, {
                     reason: body.reason,
                     remarks: body.remarks,
                     actorName: "Parent / Guardian",
-                });
+                }, String(sessionUser.id));
                 sendJson(res, { success: true });
             }
             catch (error) {
@@ -899,9 +895,8 @@ export async function handleApiRequest(req, res) {
     const rescheduleBookingMatch = pathname.match(/^\/api\/bookings\/([^/]+)\/reschedule$/);
     if (method === "POST" && rescheduleBookingMatch) {
         const bookingId = decodeURIComponent(rescheduleBookingMatch[1]);
-        const booking = getSharedBooking(bookingId);
-        const ownedBooking = booking && db.children.some((child) => String(child.id) === booking.childId && (!sessionUser || child.user_id === sessionUser.id));
-        if (!booking || !ownedBooking) { sendJson(res, { error: "Booking not found" }, 404); return; }
+        const booking = getSharedBooking(bookingId, String(sessionUser.id));
+        if (!booking) { sendJson(res, { error: "Booking not found" }, 404); return; }
         const body = (await parseBody(req));
         if (!body.newDate || !body.newTime) {
             sendJson(res, { error: "newDate and newTime are required" }, 400);
@@ -918,7 +913,7 @@ export async function handleApiRequest(req, res) {
                 newSessionSite: body.newSessionSite,
                 remarks: body.remarks,
                 actorName: "Parent / Guardian",
-            });
+            }, String(sessionUser.id));
             sendJson(res, result.replacement);
         }
         catch (error) {
@@ -927,7 +922,7 @@ export async function handleApiRequest(req, res) {
         return;
     }
     if (method === "GET" && pathname === "/api/users/profile") {
-        sendJson(res, toUserProfile(sessionUser || db.users[0]));
+        sendJson(res, toUserProfile(sessionUser));
         return;
     }
     if (method === "GET" && pathname === "/api/vaccines") {
@@ -972,7 +967,7 @@ export async function handleApiRequest(req, res) {
         return;
     }
     if (method === "GET" && pathname === "/api/children") {
-        const ownedChildren = sessionUser ? db.children.filter((child) => child.user_id === sessionUser.id) : db.children;
+        const ownedChildren = getOwnedChildren(db, String(sessionUser.id));
         sendJson(res, ownedChildren.map((child) => buildChildSummary(child, db)));
         return;
     }
@@ -981,7 +976,7 @@ export async function handleApiRequest(req, res) {
         const children = db.children;
         const row = {
             id: nextId(children),
-            user_id: sessionUser?.id || 1,
+            user_id: sessionUser.id,
             name: body.name?.trim() || `Child ${nextId(children)}`,
             dob: body.dob || toIsoDate(new Date()),
             gender: body.gender || "male",
@@ -998,7 +993,7 @@ export async function handleApiRequest(req, res) {
     if (childMatch) {
         const childId = Number(childMatch[1]);
         if (method === "GET") {
-            const child = db.children.find((row) => row.id === childId && (!sessionUser || row.user_id === sessionUser.id));
+            const child = getOwnedChild(db, String(sessionUser.id), String(childId));
             if (!child) {
                 sendJson(res, { error: "Child not found" }, 404);
                 return;
@@ -1007,7 +1002,7 @@ export async function handleApiRequest(req, res) {
             return;
         }
         if (method === "DELETE") {
-            const child = db.children.find((row) => row.id === childId && row.user_id === sessionUser.id);
+            const child = getOwnedChild(db, String(sessionUser.id), String(childId));
             if (!child) {
                 sendJson(res, { error: "Child not found" }, 404);
                 return;
@@ -1022,14 +1017,14 @@ export async function handleApiRequest(req, res) {
     const healthRecordsMatch = pathname.match(/^\/api\/(?:children\/)?(\d+)\/(?:health-records|records)$/);
     if (method === "GET" && healthRecordsMatch) {
         const childId = Number(healthRecordsMatch[1]);
-        const child = db.children.find((row) => row.id === childId && (!sessionUser || row.user_id === sessionUser.id));
+        const child = getOwnedChild(db, String(sessionUser.id), String(childId));
         if (!child) { sendJson(res, { error: "Child not found" }, 404); return; }
         const vaccinations = db.vaccineRecords.filter((record) => record.child_id === childId).map((record) => ({ id: String(record.id), childId: String(record.child_id), vaccineId: String(record.vaccine_id), vaccineName: record.vaccine_name, completedDate: record.completed_date, centerName: record.center_name, notes: record.notes }));
         sendJson(res, { childId: String(childId), vaccinations, totalCompleted: vaccinations.length, totalScheduled: db.vaccines.length });
         return;
     }    const scheduleMatch = pathname.match(/^\/api\/children\/(\d+)\/vaccine-schedule$/);
     if (method === "GET" && scheduleMatch) {
-        const child = db.children.find((row) => row.id === Number(scheduleMatch[1]) && (!sessionUser || row.user_id === sessionUser.id));
+        const child = getOwnedChild(db, String(sessionUser.id), String(Number(scheduleMatch[1])));
         if (!child) {
             sendJson(res, { error: "Child not found" }, 404);
             return;
@@ -1048,7 +1043,7 @@ export async function handleApiRequest(req, res) {
     const completeMatch = pathname.match(/^\/api\/children\/(\d+)\/vaccines\/(\d+)\/complete$/);
     if (method === "POST" && completeMatch) {
         const childId = Number(completeMatch[1]);
-        const ownedChild = db.children.find((row) => row.id === childId && (!sessionUser || row.user_id === sessionUser.id));
+        const ownedChild = getOwnedChild(db, String(sessionUser.id), String(childId));
         if (!ownedChild) { sendJson(res, { error: "Child not found" }, 404); return; }
         const vaccineId = Number(completeMatch[2]);
         const body = (await parseBody(req));
@@ -1079,7 +1074,7 @@ export async function handleApiRequest(req, res) {
         return;
     }
     if (method === "GET" && pathname === "/api/dashboard/summary") {
-        const children = db.children.map((child) => buildChildSummary(child, db));
+        const children = getOwnedChildren(db, String(sessionUser.id)).map((child) => buildChildSummary(child, db));
         const missedCount = children.filter((child) => child.status === "missed").length;
         const upcomingCount = children.filter((child) => child.status === "due").length;
         sendJson(res, {
@@ -1101,7 +1096,13 @@ export async function handleApiRequest(req, res) {
             sendJson(res, { error: "Message is required" }, 400);
             return;
         }
-        const child = db.children.find((row) => String(row.id) === body.childId) || db.children[0];
+        const childId = typeof body.childId === "string" && body.childId.trim() ? body.childId.trim() : null;
+        if (childId && !getOwnedChild(db, String(sessionUser.id), childId)) {
+            sendJson(res, { error: "Child not found" }, 404);
+            return;
+        }
+        const ownedChildren = getOwnedChildren(db, String(sessionUser.id));
+        const child = childId ? getOwnedChild(db, String(sessionUser.id), childId) : ownedChildren[0] ?? null;
         const fallbackIntent = detectIntent(body.message);
         const rawMessage = body.rawMessage?.trim() || body.message.trim();
         const nearestCenters = [...db.centers]
@@ -1112,7 +1113,9 @@ export async function handleApiRequest(req, res) {
         })
             .slice(0, 5);
         const childSchedule = child ? computeSchedule(child, db) : null;
-        const liveBookings = child ? listSharedBookings(String(child.id)) : listSharedBookings();
+        const liveBookings = child
+            ? listSharedBookings(String(child.id), String(sessionUser.id))
+            : listSharedBookings(undefined, String(sessionUser.id));
         const geminiResponse = await generateGeminiAssistantReply({
             rawMessage,
             appLanguage: body.language || "en",
@@ -1133,7 +1136,7 @@ export async function handleApiRequest(req, res) {
             suggestions: finalResponse.suggestions,
             language: body.language || "en",
         };
-        persistAssistantMessages(rawMessage, String(response.message || ""), db);
+        persistAssistantMessages(sessionUser.id, rawMessage, String(response.message || ""), db);
         sendJson(res, response);
         return;
     }
