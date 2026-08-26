@@ -244,10 +244,10 @@ function BookedAppointments({ onRefresh }: { onRefresh: () => void }) {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{b.facilityName}</p>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                      {bDate.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })} Â· {b.time.split('â€“')[0].trim()}
+                      {bDate.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })} · {b.time.split('–')[0].trim()}
                     </p>
                     <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">
-                      {b.childName} Â· {t('code')}: <span className="font-bold text-amber-600">{b.secretCode}</span>
+                      {b.childName} · {t('code')}: <span className="font-bold text-amber-600">{b.secretCode}</span>
                     </p>
                   </div>
                   <span className="text-[10px] font-bold bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 px-1.5 py-0.5 rounded-full shrink-0">{t('upcomingBadge')}</span>
@@ -311,7 +311,7 @@ function AppointmentHistory() {
         </h3>
         {history.length > 2 && (
           <button onClick={() => setExpanded(v => !v)} className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-            {expanded ? t('showLess') : `${t('viewAll')} ${history.length} â†’`}
+            {expanded ? t('showLess') : `${t('viewAll')} ${history.length} →`}
           </button>
         )}
       </div>
@@ -554,7 +554,7 @@ export default function Home() {
         <div className="flex items-center justify-between mb-3">
           <div className="flex-1 min-w-0">
             <p className="text-xs text-gray-400 dark:text-gray-500">{new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-            <h2 className="text-base font-bold text-gray-900 dark:text-white">{t(getGreeting())}, {parentName || activeChild?.name || t('parentAccount')}! ðŸ‘‹</h2>
+            <h2 className="text-base font-bold text-gray-900 dark:text-white">{t(getGreeting())}, {parentName || activeChild?.name || t('parentAccount')}! 👋</h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link href="/schedule">
@@ -579,19 +579,19 @@ export default function Home() {
                     ? <AlertCircle size={14} className="text-amber-600 dark:text-amber-400" />
                     : <ShieldAlert size={14} className="text-red-600 dark:text-red-400" />}
                   <span className={`text-xs font-bold ${statusText}`}>
-                    {activeChild.name} Â· {childStatusLabel}
+                    {activeChild.name} · {childStatusLabel}
                   </span>
                 </div>
                 {activeChild.nextVaccineName && (
                   <p className="text-[11px] text-gray-600 dark:text-gray-400">
                     {uiCopy.next}: <span className="font-semibold">{activeChild.nextVaccineName}</span>
-                    {activeChild.nextVaccineDate && <> Â· {new Date(activeChild.nextVaccineDate).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</>}
+                    {activeChild.nextVaccineDate && <> · {new Date(activeChild.nextVaccineDate).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</>}
                   </p>
                 )}
               </div>
               <Link href="/schedule">
                 <button className="text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-white dark:bg-gray-800 border border-blue-200 dark:border-blue-700 rounded-lg px-2.5 py-1 shadow-sm">
-                  {t('schedule')} â†’
+                  {t('schedule')} →
                 </button>
               </Link>
             </div>
@@ -811,7 +811,7 @@ export default function Home() {
                 <Clock size={12} /> {t('upcomingVaccines')}
               </h3>
               <Link href="/schedule">
-                <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">{t('viewAll')} â†’</span>
+                <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">{t('viewAll')} →</span>
               </Link>
             </div>
             <div className="space-y-1.5">

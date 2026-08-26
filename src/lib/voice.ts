@@ -1,4 +1,4 @@
-import type { Language } from '@/store';
+import { useAppStore, type Language } from '@/store';
 
 type SpeechRecognitionLike = {
   continuous: boolean;
@@ -345,7 +345,8 @@ export async function waitForVoiceInteraction(timeoutMs = 8000): Promise<boolean
   });
 }
 
-export async function speakWithBrowser(text: string, language: Language, rate = 0.95): Promise<boolean> {
+export async function speakWithBrowser(text: string, language: Language, rate = 0.95, ignoreTtsPreference = false): Promise<boolean> {
+  if (!ignoreTtsPreference && !useAppStore.getState().ttsEnabled) return false;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   ensureVoiceInteractionTracking();
   const clean = stripSpeechText(text);
@@ -392,7 +393,8 @@ export async function speakWithBrowser(text: string, language: Language, rate = 
   });
 }
 
-export async function fetchSarvamAudio(text: string, language: Language, rate = 1): Promise<Blob | null> {
+export async function fetchSarvamAudio(text: string, language: Language, rate = 1, ignoreTtsPreference = false): Promise<Blob | null> {
+  if (!ignoreTtsPreference && !useAppStore.getState().ttsEnabled) return null;
   const clean = stripSpeechText(text);
   if (!clean) return null;
 

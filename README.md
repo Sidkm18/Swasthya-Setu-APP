@@ -35,11 +35,14 @@ corepack pnpm dev
 3. Keep the project root as the repo root.
 4. Set these environment variables in Vercel if needed:
 
-- `GEMINI_API_KEY`
+- `GEMINI_API_KEY` for the optional AI assistant chat
+- `SARVAM_API_KEY` for voice TTS and STT
+- `SARVAM_STT_MODEL` (defaults to `saaras:v3`)
+- `SARVAM_TTS_MODEL` (defaults to `bulbul:v3`)
+- `SARVAM_TTS_SPEAKER` (defaults to `priya`)
 - `HARDWARE_MIDDLEWARE_BASE_URL`
 - `MIDDLEWARE_INTEGRATION_KEY`
 - `HARDWARE_MIDDLEWARE_TIMEOUT_MS`
-- `SARVAM_API_KEY` if premium TTS is required
 
 5. Deploy.
 

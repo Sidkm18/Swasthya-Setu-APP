@@ -1,7 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { spawn } from "node:child_process";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   cancelSharedBooking,
   createSharedBooking,
@@ -124,43 +121,14 @@ const tableFiles = {
   messages: getDataFilePath("messages.json"),
 } as const;
 
-const SARVAM_API_KEY = process.env.SARVAM_API_KEY;
+const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 const SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech";
-const SARVAM_TTS_MODEL = process.env.SARVAM_TTS_MODEL || "bulbul:v3";
-const SARVAM_TTS_SPEAKER = process.env.SARVAM_TTS_SPEAKER || "Priya";
+function getSarvamApiKey(): string { return process.env.SARVAM_API_KEY?.trim() || ""; }
+function getSarvamSttModel(): string { return process.env.SARVAM_STT_MODEL || "saaras:v3"; }
+function getSarvamTtsModel(): string { return process.env.SARVAM_TTS_MODEL || "bulbul:v3"; }
+function getSarvamTtsSpeaker(): string { return process.env.SARVAM_TTS_SPEAKER || "priya"; }
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim();
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-const EDGE_TTS_MULTILINGUAL_FALLBACK = "en-US-EmmaMultilingualNeural";
-const EDGE_TTS_VOICES: Record<string, string> = {
-  "en-IN": "en-IN-NeerjaExpressiveNeural",
-  "hi-IN": "hi-IN-SwaraNeural",
-  "mr-IN": "mr-IN-AarohiNeural",
-  "bn-IN": "bn-IN-TanishaaNeural",
-  "ta-IN": "ta-IN-PallaviNeural",
-  "te-IN": "te-IN-ShrutiNeural",
-  "gu-IN": "gu-IN-DhwaniNeural",
-  "kn-IN": "kn-IN-SapnaNeural",
-  "ml-IN": "ml-IN-SobhanaNeural",
-  "pa-IN": EDGE_TTS_MULTILINGUAL_FALLBACK,
-  "as-IN": EDGE_TTS_MULTILINGUAL_FALLBACK,
-  "or-IN": EDGE_TTS_MULTILINGUAL_FALLBACK,
-  "od-IN": EDGE_TTS_MULTILINGUAL_FALLBACK,
-};
-const GOOGLE_TTS_LANGUAGE_CODES: Record<string, string> = {
-  "en-IN": "en",
-  "hi-IN": "hi",
-  "mr-IN": "mr",
-  "bn-IN": "bn",
-  "ta-IN": "ta",
-  "te-IN": "te",
-  "gu-IN": "gu",
-  "kn-IN": "kn",
-  "ml-IN": "ml",
-  "pa-IN": "pa",
-  "as-IN": "as",
-  "or-IN": "or",
-  "od-IN": "or",
-};
 
 function readJsonArray<T>(filePath: string): T[] {
   if (!existsSync(filePath)) return [];
@@ -176,139 +144,6 @@ function readJsonArray<T>(filePath: string): T[] {
 
 function writeJsonArray(filePath: string, rows: unknown[]): void {
   writeFileSync(filePath, JSON.stringify(rows, null, 2), "utf8");
-}
-
-function getEdgeTtsVoice(languageCode: string | undefined): string {
-  if (!languageCode) return EDGE_TTS_VOICES["en-IN"];
-  return EDGE_TTS_VOICES[languageCode] ?? EDGE_TTS_VOICES[`${languageCode.slice(0, 2)}-IN`] ?? EDGE_TTS_MULTILINGUAL_FALLBACK;
-}
-
-function getGoogleTtsLanguage(languageCode: string | undefined): string {
-  if (!languageCode) return "en";
-  return GOOGLE_TTS_LANGUAGE_CODES[languageCode] ?? languageCode.slice(0, 2).toLowerCase() ?? "en";
-}
-
-function splitTtsText(text: string, maxLength = 180): string[] {
-  const normalized = text.replace(/\s+/g, " ").trim();
-  if (!normalized) return [];
-
-  const parts = normalized.split(/(?<=[.!?।])\s+/).filter(Boolean);
-  const chunks: string[] = [];
-  let current = "";
-
-  for (const part of parts) {
-    if (part.length > maxLength) {
-      if (current) {
-        chunks.push(current);
-        current = "";
-      }
-
-      let cursor = 0;
-      while (cursor < part.length) {
-        chunks.push(part.slice(cursor, cursor + maxLength).trim());
-        cursor += maxLength;
-      }
-      continue;
-    }
-
-    const candidate = current ? `${current} ${part}` : part;
-    if (candidate.length <= maxLength) {
-      current = candidate;
-      continue;
-    }
-
-    if (current) chunks.push(current);
-    current = part;
-  }
-
-  if (current) chunks.push(current);
-  return chunks.slice(0, 10);
-}
-
-async function synthesizeGoogleTranslateTts(text: string, languageCode: string | undefined): Promise<Buffer | null> {
-  const chunks = splitTtsText(text);
-  if (!chunks.length) return null;
-
-  const tl = getGoogleTtsLanguage(languageCode);
-  const buffers: Buffer[] = [];
-
-  try {
-    for (const chunk of chunks) {
-      const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(chunk)}`;
-      const response = await fetch(url, {
-        headers: {
-          "User-Agent": "Mozilla/5.0",
-          Accept: "audio/mpeg,*/*",
-        },
-      });
-
-      if (!response.ok) {
-        return buffers.length ? Buffer.concat(buffers) : null;
-      }
-
-      const arrayBuffer = await response.arrayBuffer();
-      if (arrayBuffer.byteLength > 0) {
-        buffers.push(Buffer.from(arrayBuffer));
-      }
-    }
-
-    return buffers.length ? Buffer.concat(buffers) : null;
-  } catch {
-    return buffers.length ? Buffer.concat(buffers) : null;
-  }
-}
-
-async function synthesizeEdgeTts(text: string, languageCode: string | undefined): Promise<Buffer | null> {
-  const trimmed = text.trim().slice(0, 1500);
-  if (!trimmed) return null;
-
-  const tempDir = mkdtempSync(path.join(tmpdir(), "swasthya-edge-tts-"));
-  const outputPath = path.join(tempDir, "voice.mp3");
-  const voice = getEdgeTtsVoice(languageCode);
-
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(
-        "python",
-        [
-          "-m",
-          "edge_tts",
-          "--text",
-          trimmed,
-          "--voice",
-          voice,
-          "--rate",
-          "+0%",
-          "--write-media",
-          outputPath,
-        ],
-        {
-          stdio: ["ignore", "pipe", "pipe"],
-          windowsHide: true,
-        },
-      );
-
-      let stderr = "";
-      child.stderr.on("data", (chunk) => {
-        stderr += chunk.toString();
-      });
-      child.on("error", reject);
-      child.on("close", (code) => {
-        if (code === 0) {
-          resolve();
-          return;
-        }
-        reject(new Error(stderr || `edge-tts exited with code ${code ?? "unknown"}`));
-      });
-    });
-
-    if (!existsSync(outputPath)) return null;
-    return readFileSync(outputPath);
-  } catch {
-    return null;
-  } finally {
-    rmSync(tempDir, { recursive: true, force: true });
-  }
 }
 
 function readDb(): Db {
@@ -795,77 +630,36 @@ async function fetchApproximateLocationFromIp(req: NodeLikeRequest): Promise<{
   return null;
 }
 
-async function transcribeAudioWithGemini(input: {
+async function transcribeAudioWithSarvam(input: {
   audioBase64: string;
   mimeType: string;
   languageCode: string;
 }): Promise<string | null> {
-  if (!GEMINI_API_KEY) return null;
+  const apiKey = getSarvamApiKey();
+  if (!apiKey) return null;
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts: [
-                {
-                  text: [
-                    "Transcribe this audio exactly.",
-                    "Keep the same spoken language and script.",
-                    "Do not translate, summarize, explain, or label the answer.",
-                    "Return strict JSON only with the single key transcript.",
-                    `Expected language code: ${input.languageCode}.`,
-                  ].join(" "),
-                },
-                {
-                  inlineData: {
-                    mimeType: input.mimeType,
-                    data: input.audioBase64,
-                  },
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0,
-            responseMimeType: "application/json",
-          },
-        }),
+    const form = new FormData();
+    form.append("file", new Blob([Buffer.from(input.audioBase64, "base64")], { type: input.mimeType }), "voice.webm");
+    form.append("model", getSarvamSttModel());
+    form.append("mode", "transcribe");
+    form.append("language_code", input.languageCode);
+    const response = await fetch(SARVAM_STT_URL, {
+      method: "POST",
+      headers: {
+        "api-subscription-key": apiKey,
       },
-    );
+      body: form,
+    });
 
     if (!response.ok) {
       return null;
     }
 
-    const payload = await response.json() as {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{ text?: string }>;
-        };
-      }>;
-    };
-
-    const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
-    if (!text) return null;
-
-    try {
-      const parsed = JSON.parse(stripCodeFence(text)) as { transcript?: string };
-      if (typeof parsed.transcript === "string" && parsed.transcript.trim()) {
-        return parsed.transcript.trim();
-      }
-    } catch {
-      // Fall back to plain-text extraction below.
-    }
-
-    return stripCodeFence(text);
+    const payload = await response.json() as { transcript?: string };
+    return typeof payload.transcript === "string" && payload.transcript.trim()
+      ? payload.transcript.trim()
+      : null;
   } catch {
     return null;
   }
@@ -1067,14 +861,14 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
 
           const mimeType = body.mimeType?.trim() || "audio/webm";
           const languageCode = body.languageCode?.trim() || "en-IN";
-          const transcript = await transcribeAudioWithGemini({
+          const transcript = await transcribeAudioWithSarvam({
             audioBase64,
             mimeType,
             languageCode,
           });
 
           if (!transcript) {
-            sendJson(res, { error: "Speech transcription is unavailable right now" }, GEMINI_API_KEY ? 502 : 503);
+            sendJson(res, { error: "Sarvam speech transcription is unavailable right now" }, getSarvamApiKey() ? 502 : 503);
             return;
           }
 
@@ -1119,59 +913,44 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
               ? body.rate
               : 1;
 
-          if (SARVAM_API_KEY) {
-            try {
-              const upstream = await fetch(SARVAM_TTS_URL, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "api-subscription-key": SARVAM_API_KEY,
-                },
-                body: JSON.stringify({
-                  text: text.slice(0, 2500),
-                  target_language_code: languageCode,
-                  speaker: SARVAM_TTS_SPEAKER,
-                  model: SARVAM_TTS_MODEL,
-                  pace: rate,
-                }),
-              });
+          const apiKey = getSarvamApiKey();
+          if (!apiKey) {
+            sendJson(res, { error: "Sarvam voice is not configured" }, 503);
+            return;
+          }
+          try {
+            const upstream = await fetch(SARVAM_TTS_URL, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "api-subscription-key": apiKey,
+              },
+              body: JSON.stringify({
+                text: text.slice(0, 2500),
+                language_code: languageCode,
+                speaker: getSarvamTtsSpeaker(),
+                model: getSarvamTtsModel(),
+                pace: Math.min(2, Math.max(0.5, rate)),
+              }),
+            });
 
-              const raw = await upstream.text();
-              if (upstream.ok) {
-                const payload = JSON.parse(raw) as { audios?: string[] };
-                const encodedAudio = payload.audios?.[0];
-                if (encodedAudio) {
-                  res.statusCode = 200;
-                  res.setHeader("Content-Type", "audio/wav");
-                  res.setHeader("Cache-Control", "no-store");
-                  res.end(Buffer.from(encodedAudio, "base64"));
-                  return;
-                }
+            const raw = await upstream.text();
+            if (upstream.ok) {
+              const payload = JSON.parse(raw) as { audios?: string[] };
+              const encodedAudio = payload.audios?.[0];
+              if (encodedAudio) {
+                res.statusCode = 200;
+                res.setHeader("Content-Type", "audio/wav");
+                res.setHeader("Cache-Control", "no-store");
+                res.end(Buffer.from(encodedAudio, "base64"));
+                return;
               }
-            } catch {
-              // Fall through to the local edge-tts fallback below.
             }
+          } catch {
+            // Report the upstream failure below.
           }
 
-          const edgeAudio = await synthesizeEdgeTts(text, languageCode);
-          if (edgeAudio) {
-            res.statusCode = 200;
-            res.setHeader("Content-Type", "audio/mpeg");
-            res.setHeader("Cache-Control", "no-store");
-            res.end(edgeAudio);
-            return;
-          }
-
-          const googleAudio = await synthesizeGoogleTranslateTts(text, languageCode);
-          if (googleAudio) {
-            res.statusCode = 200;
-            res.setHeader("Content-Type", "audio/mpeg");
-            res.setHeader("Cache-Control", "no-store");
-            res.end(googleAudio);
-            return;
-          }
-
-          sendJson(res, { error: "Voice synthesis is unavailable right now" }, 502);
+          sendJson(res, { error: "Sarvam voice synthesis is unavailable right now" }, 502);
           return;
         }
 

@@ -168,6 +168,7 @@ interface SwasthyaSewaGuideProps {
   allowVoiceInput?: boolean;
   showUi?: boolean;
   speechRate?: number;
+  allowMutedTts?: boolean;
 }
 
 const SwasthyaSewaGuide = forwardRef<SwasthyaSewaGuideHandle, SwasthyaSewaGuideProps>(function SwasthyaSewaGuide({
@@ -182,6 +183,7 @@ const SwasthyaSewaGuide = forwardRef<SwasthyaSewaGuideHandle, SwasthyaSewaGuideP
   allowVoiceInput = Boolean(onTranscript),
   showUi = true,
   speechRate = 1,
+  allowMutedTts = false,
 }, ref) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -317,7 +319,7 @@ const SwasthyaSewaGuide = forwardRef<SwasthyaSewaGuideHandle, SwasthyaSewaGuideP
       let played = false;
 
       if (preferPremium) {
-        const audio = await fetchSarvamAudio(prompt, language, speechRate);
+        const audio = await fetchSarvamAudio(prompt, language, speechRate, allowMutedTts);
         if (!isMounted.current || playbackToken.current !== token) return;
         if (audio) {
           played = await playAudioBlob(audio, token);
@@ -325,7 +327,7 @@ const SwasthyaSewaGuide = forwardRef<SwasthyaSewaGuideHandle, SwasthyaSewaGuideP
         }
       }
 
-      played = await speakWithBrowser(prompt, language, speechRate);
+      played = await speakWithBrowser(prompt, language, speechRate, allowMutedTts);
       if (!isMounted.current || playbackToken.current !== token) return;
       if (played) return;
 

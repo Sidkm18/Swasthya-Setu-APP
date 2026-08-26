@@ -11,6 +11,8 @@ import {
   TriangleAlert,
   User,
   WifiOff,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useGetUserProfile, useListChildren } from '@workspace/api-client-react';
 
@@ -18,6 +20,7 @@ import GlobalAssistantDrawer from '@/components/GlobalAssistantDrawer';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store';
+import { stopSpeechPlayback } from '@/lib/voice';
 
 function DarkModeApplier() {
   const darkMode = useAppStore((state) => state.darkMode);
@@ -47,6 +50,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const setLanguage = useAppStore((state) => state.setLanguage);
   const darkMode = useAppStore((state) => state.darkMode);
   const toggleDarkMode = useAppStore((state) => state.toggleDarkMode);
+  const ttsEnabled = useAppStore((state) => state.ttsEnabled);
+  const toggleTts = useAppStore((state) => state.toggleTts);
+
+  useEffect(() => {
+    if (!ttsEnabled) stopSpeechPlayback();
+  }, [ttsEnabled]);
 
   const { data: profile } = useGetUserProfile();
   const { data: childrenData } = useListChildren();
@@ -113,6 +122,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </Link>
 
           <div className="flex items-center gap-1.5">
+            <button
+              onClick={toggleTts}
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+              aria-label={ttsEnabled ? 'Turn text-to-speech off' : 'Turn text-to-speech on'}
+              aria-pressed={ttsEnabled}
+              title={ttsEnabled ? 'Text-to-speech on' : 'Text-to-speech off'}
+            >
+              {ttsEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            </button>
+
             <button
               onClick={toggleDarkMode}
               className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"

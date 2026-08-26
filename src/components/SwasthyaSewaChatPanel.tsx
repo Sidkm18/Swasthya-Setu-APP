@@ -409,6 +409,7 @@ export default function SwasthyaSewaChatPanel({ className }: { className?: strin
   const [guidePrompt, setGuidePrompt] = useState(introText);
   const [guideReplayToken, setGuideReplayToken] = useState(0);
   const [guideAutoListen, setGuideAutoListen] = useState(false);
+  const [chatVoiceMode, setChatVoiceMode] = useState(false);
   const [bookingFacility, setBookingFacility] = useState<HealthFacility | null>(null);
   const [bookingSelection, setBookingSelection] = useState<{ siteId: string; dateIso: string } | null>(null);
   const [lastCoords, setLastCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -686,6 +687,7 @@ export default function SwasthyaSewaChatPanel({ className }: { className?: strin
     setBookingFacility(null);
     setBookingSelection(null);
     setGuideAutoListen(false);
+    setChatVoiceMode(false);
     speak(introText, false);
   }, [introSuggestions, introText, speak]);
 
@@ -708,7 +710,7 @@ export default function SwasthyaSewaChatPanel({ className }: { className?: strin
         </div>
       </div>
 
-      <SwasthyaSewaGuide ref={guideRef} className="pointer-events-none absolute -left-[9999px] top-0 h-px w-px overflow-hidden opacity-0" prompt={guidePrompt} language={language} replayToken={guideReplayToken} onTranscript={(transcript) => { void handleMessage(transcript); }} autoSpeak autoListen={guideAutoListen} speechRate={1.25} />
+      <SwasthyaSewaGuide ref={guideRef} className="pointer-events-none absolute -left-[9999px] top-0 h-px w-px overflow-hidden opacity-0" prompt={guidePrompt} language={language} replayToken={guideReplayToken} onTranscript={(transcript) => { void handleMessage(transcript); }} autoSpeak autoListen={guideAutoListen} allowMutedTts={chatVoiceMode} speechRate={1.25} />
 
       <ScrollArea className="min-h-0 flex-1 bg-[#f7faff]">
         <div className="space-y-4 px-4 py-5">
@@ -808,7 +810,7 @@ export default function SwasthyaSewaChatPanel({ className }: { className?: strin
           </button>
           <button
             type="button"
-            onClick={() => { void guideRef.current?.listen(); }}
+            onClick={() => { setChatVoiceMode(true); void guideRef.current?.listen(); }}
             className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
             title={guideUi.answer}
             aria-label={guideUi.answer}

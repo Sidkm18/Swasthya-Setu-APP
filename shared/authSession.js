@@ -1,10 +1,20 @@
 ﻿import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const cookieName = "swasthya_session";
-const secret = process.env.AUTH_SECRET?.trim() || randomBytes(32).toString("hex");
+
+export function isDemoMode() {
+  return process.env.DEMO_MODE === "true" || (!process.env.VERCEL && process.env.NODE_ENV !== "production");
+}
+
+function getSecret() {
+  const configured = process.env.AUTH_SECRET?.trim();
+  if (configured) return configured;
+  if (isDemoMode()) return "local-demo-auth-secret";
+  throw new Error("AUTH_SECRET is required outside demo mode");
+}
 
 function encode(value) { return Buffer.from(JSON.stringify(value)).toString("base64url"); }
-function sign(value) { return createHmac("sha256", secret).update(value).digest("base64url"); }
+function sign(value) { return createHmac("sha256", getSecret()).update(value).digest("base64url"); }
 
 export function createSessionToken(session) {
   const payload = encode({ ...session, issuedAt: Date.now(), expiresAt: Date.now() + 12 * 60 * 60 * 1000 });

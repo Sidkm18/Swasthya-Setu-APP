@@ -11,6 +11,9 @@ interface AppState {
   darkMode: boolean;
   toggleDarkMode: () => void;
   setDarkMode: (v: boolean) => void;
+  ttsEnabled: boolean;
+  toggleTts: () => void;
+  setTtsEnabled: (v: boolean) => void;
   parentName: string;
   setParentName: (name: string) => void;
 }
@@ -25,6 +28,9 @@ export const useAppStore = create<AppState>()(
       darkMode: false,
       toggleDarkMode: () => set(state => ({ darkMode: !state.darkMode })),
       setDarkMode: (v) => set({ darkMode: v }),
+      ttsEnabled: true,
+      toggleTts: () => set(state => ({ ttsEnabled: !state.ttsEnabled })),
+      setTtsEnabled: (v) => set({ ttsEnabled: v }),
       parentName: '',
       setParentName: (name) => set({ parentName: name }),
     }),
