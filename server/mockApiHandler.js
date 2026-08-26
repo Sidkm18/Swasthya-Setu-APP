@@ -1130,7 +1130,7 @@ export async function handleApiRequest(req, res) {
                 created_at: new Date().toISOString(),
             };
         if (existing)
-            users[0] = row;
+            users[existingIndex] = row;
         else
             users.push(row);
         writeJsonArray(tableFiles.users, users);
@@ -1173,6 +1173,11 @@ export async function handleApiRequest(req, res) {
             return;
         }
         if (method === "DELETE") {
+            const child = db.children.find((row) => row.id === childId && row.user_id === sessionUser.id);
+            if (!child) {
+                sendJson(res, { error: "Child not found" }, 404);
+                return;
+            }
             writeJsonArray(tableFiles.children, db.children.filter((row) => row.id !== childId));
             writeJsonArray(tableFiles.vaccineRecords, db.vaccineRecords.filter((row) => row.child_id !== childId));
             writeJsonArray(tableFiles.bookings, db.bookings.filter((row) => row.child_id !== childId));

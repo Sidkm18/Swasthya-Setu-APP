@@ -73,7 +73,10 @@ function Router() {
 function AppContent() {
   const [authReady, setAuthReady] = useState(false);
   useEffect(() => {
-    fetch("/api/auth/demo-session", { method: "POST" }).finally(() => setAuthReady(true));
+    fetch("/api/auth/demo-session", {
+      method: "POST",
+      credentials: "same-origin",
+    }).finally(() => setAuthReady(true));
   }, []);
   const [forceOnboarding, setForceOnboarding] = useState(() => {
     try { return !localStorage.getItem(ONBOARDING_KEY); } catch { return false; }
