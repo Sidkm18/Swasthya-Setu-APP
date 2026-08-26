@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { readJsonArray, writeJsonAtomicSync } from "./jsonStore.js";
 import { getDataFilePath } from "./runtimeData.js";
 import { createSessionToken, isDemoMode } from "./authSession.js";
@@ -8,16 +8,34 @@ const challenges = new Map();
 const usersFile = getDataFilePath("users.json");
 const ttl = () => Math.max(1, Math.min(Number(process.env.DEMO_OTP_TTL_MS || 300000), 600000));
 const maxAttempts = () => Math.max(1, Math.min(Number(process.env.DEMO_OTP_MAX_ATTEMPTS || 5), 10));
+const rateLimits = new Map();
+const rateWindow = () => Math.max(1000, Math.min(Number(process.env.DEMO_AUTH_RATE_LIMIT_WINDOW_MS || 60000), 3600000));
+const rateMax = (kind) => Math.max(1, Math.min(Number(process.env[kind === "request" ? "DEMO_AUTH_REQUEST_RATE_LIMIT" : "DEMO_AUTH_VERIFY_RATE_LIMIT"] || (kind === "request" ? 5 : 10)), 100));
 
 function requireDemo() { if (!isDemoMode()) throw new Error("Demo authentication is disabled"); }
 function hashOtp(otp, salt) { return createHash("sha256").update(`${salt}:${otp}`).digest("hex"); }
 function toProfile(row) { return { id: String(row.id), name: row.name, phone: row.phone, language: row.language || "en", notificationsEnabled: row.notifications_enabled !== false, createdAt: row.created_at || new Date().toISOString() }; }
 
+export function consumeDemoAuthRateLimit(kind, key) {
+  requireDemo();
+  const now = Date.now();
+  const id = `${kind}:${key || "unknown"}`;
+  const entries = (rateLimits.get(id) || []).filter((timestamp) => now - timestamp < rateWindow());
+  if (entries.length >= rateMax(kind)) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((entries[0] + rateWindow() - now) / 1000));
+    rateLimits.set(id, entries);
+    return { allowed: false, retryAfterSeconds };
+  }
+  entries.push(now);
+  rateLimits.set(id, entries);
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
 export function requestDemoOtp(input) {
   requireDemo();
   const { name, phone } = demoOtpRequestSchema.parse(input);
   const challengeId = randomBytes(18).toString("base64url");
-  const demoOtp = String(Math.floor(100000 + Math.random() * 900000));
+  const demoOtp = String(randomInt(100000, 1000000));
   const salt = randomBytes(16).toString("hex");
   const expiresAt = Date.now() + ttl();
   challenges.set(challengeId, { name, phone, salt, otpHash: hashOtp(demoOtp, salt), expiresAt, attempts: 0 });

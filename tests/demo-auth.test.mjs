@@ -6,16 +6,17 @@ process.env.DEMO_MODE = "true";
 process.env.AUTH_SECRET = "task-1-test-secret";
 const { handleApiRequest } = await import("../server/mockApiHandler.js");
 const { getDataFilePath } = await import("../shared/runtimeData.js");
+const { parseSessionToken } = await import("../shared/authSession.js");
 
 const dataFiles = ["users.json"];
 const backups = new Map(dataFiles.map((file) => [file, readFileSync(getDataFilePath(file), "utf8")]));
 
-function request(method, url, body, cookie) {
+function request(method, url, body, cookie, extraHeaders = {}) {
   return new Promise(async (resolve, reject) => {
     const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
     req.method = method;
     req.url = url;
-    req.headers = cookie ? { cookie } : {};
+    req.headers = { ...(cookie ? { cookie } : {}), ...extraHeaders };
     const chunks = [];
     const res = {
       statusCode: 200,
@@ -55,7 +56,7 @@ try {
   });
   assert.equal(verified.status, 200);
   const secondCookie = cookieFrom(verified);
-  assert.equal(verified.body.user.id, "2");
+  assert.notEqual(verified.body.user.id, bootstrap.body.user.id);
   assert.notEqual(secondCookie, bootstrapCookie);
   assert.equal((await request("GET", "/api/auth/session", undefined, secondCookie)).body.user.name, "Second Parent");
 
@@ -78,7 +79,49 @@ try {
   const expired = await request("POST", "/api/auth/demo-otp/verify", { challengeId: expiring.body.challengeId, otp: expiring.body.demoOtp });
   assert.equal(expired.status, 400);
 
+  process.env.DEMO_MODE = "false";
+  process.env.NODE_ENV = "production";
+  delete process.env.AUTH_SECRET;
+  assert.equal(parseSessionToken("not-a-token"), null);
+  assert.equal(parseSessionToken("eyJ1c2VySWQiOiIxIn0."), null);
+  const denied = await request("POST", "/api/auth/demo-session");
+  assert.equal(denied.status, 403);
+  process.env.DEMO_MODE = "true";
+  process.env.AUTH_SECRET = "task-1-test-secret";
+  delete process.env.NODE_ENV;
+
+  process.env.DEMO_OTP_MAX_ATTEMPTS = "2";
+  const exhaustionIp = { "x-forwarded-for": "203.0.113.41" };
+  const exhaustChallenge = await request("POST", "/api/auth/demo-otp/request", { name: "Exhausted Parent", phone: "9876543211" }, undefined, exhaustionIp);
+  assert.equal((await request("POST", "/api/auth/demo-otp/verify", { challengeId: exhaustChallenge.body.challengeId, otp: "000000" }, undefined, exhaustionIp)).status, 400);
+  assert.equal((await request("POST", "/api/auth/demo-otp/verify", { challengeId: exhaustChallenge.body.challengeId, otp: "000000" }, undefined, exhaustionIp)).status, 400);
+  assert.equal((await request("POST", "/api/auth/demo-otp/verify", { challengeId: exhaustChallenge.body.challengeId, otp: exhaustChallenge.body.demoOtp }, undefined, exhaustionIp)).status, 400);
+
+  process.env.DEMO_AUTH_REQUEST_RATE_LIMIT = "1";
+  process.env.DEMO_AUTH_RATE_LIMIT_WINDOW_MS = "60000";
+  const limitedIp = { "x-forwarded-for": "203.0.113.42" };
+  assert.equal((await request("POST", "/api/auth/demo-otp/request", { name: "Limited Parent", phone: "9876543212" }, undefined, limitedIp)).status, 200);
+  const rateLimited = await request("POST", "/api/auth/demo-otp/request", { name: "Limited Parent", phone: "9876543212" }, undefined, limitedIp);
+  assert.equal(rateLimited.status, 429);
+  assert.ok(rateLimited.headers["Retry-After"]);
+
+  process.env.DEMO_AUTH_VERIFY_RATE_LIMIT = "1";
+  const verifyLimitedIp = { "x-forwarded-for": "203.0.113.43" };
+  const verifyChallenge = await request("POST", "/api/auth/demo-otp/request", { name: "Verify Limited Parent", phone: "9876543213" }, undefined, verifyLimitedIp);
+  assert.equal((await request("POST", "/api/auth/demo-otp/verify", { challengeId: verifyChallenge.body.challengeId, otp: "000000" }, undefined, verifyLimitedIp)).status, 400);
+  const verifyRateLimited = await request("POST", "/api/auth/demo-otp/verify", { challengeId: verifyChallenge.body.challengeId, otp: verifyChallenge.body.demoOtp }, undefined, verifyLimitedIp);
+  assert.equal(verifyRateLimited.status, 429);
+  assert.ok(verifyRateLimited.headers["Retry-After"]);
+
   console.log("demo auth lifecycle tests passed");
 } finally {
+  delete process.env.DEMO_AUTH_REQUEST_RATE_LIMIT;
+  delete process.env.DEMO_AUTH_VERIFY_RATE_LIMIT;
+  delete process.env.DEMO_AUTH_RATE_LIMIT_WINDOW_MS;
+  delete process.env.DEMO_OTP_MAX_ATTEMPTS;
+  delete process.env.DEMO_OTP_TTL_MS;
+  process.env.DEMO_MODE = "true";
+  process.env.AUTH_SECRET = "task-1-test-secret";
+  delete process.env.NODE_ENV;
   for (const [file, contents] of backups) writeFileSync(getDataFilePath(file), contents, "utf8");
 }

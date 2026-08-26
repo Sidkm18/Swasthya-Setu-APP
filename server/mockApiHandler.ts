@@ -13,7 +13,7 @@ import {
 } from "../shared/hardwareMiddleware.js";
 import { getDataFilePath } from "../shared/runtimeData.js";
 import { clearSessionCookie, createSessionToken, isDemoMode, setSessionCookie } from "../shared/authSession.js";
-import { requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
+import { consumeDemoAuthRateLimit, requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
 
 type UserRow = {
   id: number;
@@ -858,13 +858,25 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
   }
 
   if (method === "POST" && pathname === "/api/auth/demo-otp/request") {
-    try { sendJson(res, { ...requestDemoOtp(await parseBody(req)), demo: true, demoOtpLabel: "Demo OTP — simulated and not identity verification" }); }
+    try {
+      const forwarded = req.headers?.["x-forwarded-for"];
+      const clientKey = (typeof forwarded === "string" ? forwarded.split(",")[0]?.trim() : undefined) || (typeof req.headers?.["x-real-ip"] === "string" ? req.headers["x-real-ip"] as string : undefined) || "local";
+      const limit = consumeDemoAuthRateLimit("request", clientKey);
+      if (!limit.allowed) { res.setHeader("Retry-After", String(limit.retryAfterSeconds)); sendJson(res, { error: "Too many demo OTP requests" }, 429); return; }
+      sendJson(res, { ...requestDemoOtp(await parseBody(req) as { name: string; phone: string }), demo: true, demoOtpLabel: "Demo OTP — simulated and not identity verification" });
+    }
     catch (error) { sendJson(res, { error: error instanceof Error ? error.message : "Invalid demo user details" }, 400); }
     return;
   }
 
   if (method === "POST" && pathname === "/api/auth/demo-otp/verify") {
-    try { const result = verifyDemoOtp(await parseBody(req)); setSessionCookie(res, result.token); sendJson(res, { user: result.user, demo: true }); }
+    try {
+      const forwarded = req.headers?.["x-forwarded-for"];
+      const clientKey = (typeof forwarded === "string" ? forwarded.split(",")[0]?.trim() : undefined) || (typeof req.headers?.["x-real-ip"] === "string" ? req.headers["x-real-ip"] as string : undefined) || "local";
+      const limit = consumeDemoAuthRateLimit("verify", clientKey);
+      if (!limit.allowed) { res.setHeader("Retry-After", String(limit.retryAfterSeconds)); sendJson(res, { error: "Too many demo OTP attempts" }, 429); return; }
+      const result = verifyDemoOtp(await parseBody(req) as { challengeId: string; otp: string }); setSessionCookie(res, result.token); sendJson(res, { user: result.user, demo: true });
+    }
     catch (error) { sendJson(res, { error: error instanceof Error ? error.message : "Invalid demo OTP" }, 400); }
     return;
   }

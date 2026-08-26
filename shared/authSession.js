@@ -22,13 +22,14 @@ export function createSessionToken(session) {
 }
 
 export function parseSessionToken(token) {
-  if (!token || !token.includes(".")) return null;
-  const [payload, signature] = token.split(".");
-  const expected = sign(payload);
-  if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
   try {
+    if (!token || !token.includes(".")) return null;
+    const [payload, signature] = token.split(".");
+    if (!payload || !signature) return null;
+    const expected = sign(payload);
+    if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
     const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    return session.expiresAt > Date.now() ? session : null;
+    return typeof session?.userId === "string" && typeof session?.role === "string" && session.expiresAt > Date.now() ? session : null;
   } catch { return null; }
 }
 

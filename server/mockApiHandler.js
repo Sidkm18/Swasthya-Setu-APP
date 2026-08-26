@@ -4,7 +4,7 @@ import { fetchHardwareMiddlewareInfo, getHardwareMiddlewareConfig, lookupHardwar
 import { getDataFilePath } from "../shared/runtimeData.js";
 import { writeJsonAtomicSync } from "../shared/jsonStore.js";
 import { clearSessionCookie, createSessionToken, getRequestSession, isDemoMode, setSessionCookie } from "../shared/authSession.js";
-import { requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
+import { consumeDemoAuthRateLimit, requestDemoOtp, verifyDemoOtp } from "../shared/authService.js";
 import { getProvenance, ingestSensorReading, listDeviceReadings, listIntegrityDashboard, runDemoScenario, verifyProvenance, verifyVial } from "../shared/integrityEngine.js";
 const tableFiles = {
     users: getDataFilePath("users.json"),
@@ -615,6 +615,9 @@ export async function handleApiRequest(req, res) {
     }
     if (method === "POST" && pathname === "/api/auth/demo-otp/request") {
         try {
+            const clientKey = req.headers?.["x-forwarded-for"]?.split(",")[0]?.trim() || req.headers?.["x-real-ip"] || "local";
+            const limit = consumeDemoAuthRateLimit("request", clientKey);
+            if (!limit.allowed) { res.setHeader("Retry-After", String(limit.retryAfterSeconds)); sendJson(res, { error: "Too many demo OTP requests" }, 429); return; }
             const result = requestDemoOtp(await parseBody(req));
             sendJson(res, { ...result, demo: true, demoOtpLabel: "Demo OTP — simulated and not identity verification" });
         }
@@ -623,6 +626,9 @@ export async function handleApiRequest(req, res) {
     }
     if (method === "POST" && pathname === "/api/auth/demo-otp/verify") {
         try {
+            const clientKey = req.headers?.["x-forwarded-for"]?.split(",")[0]?.trim() || req.headers?.["x-real-ip"] || "local";
+            const limit = consumeDemoAuthRateLimit("verify", clientKey);
+            if (!limit.allowed) { res.setHeader("Retry-After", String(limit.retryAfterSeconds)); sendJson(res, { error: "Too many demo OTP attempts" }, 429); return; }
             const result = verifyDemoOtp(await parseBody(req));
             setSessionCookie(res, result.token);
             sendJson(res, { user: result.user, demo: true });
