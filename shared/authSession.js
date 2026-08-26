@@ -1,0 +1,39 @@
+﻿import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
+const cookieName = "swasthya_session";
+const secret = process.env.AUTH_SECRET?.trim() || randomBytes(32).toString("hex");
+
+function encode(value) { return Buffer.from(JSON.stringify(value)).toString("base64url"); }
+function sign(value) { return createHmac("sha256", secret).update(value).digest("base64url"); }
+
+export function createSessionToken(session) {
+  const payload = encode({ ...session, issuedAt: Date.now(), expiresAt: Date.now() + 12 * 60 * 60 * 1000 });
+  return `${payload}.${sign(payload)}`;
+}
+
+export function parseSessionToken(token) {
+  if (!token || !token.includes(".")) return null;
+  const [payload, signature] = token.split(".");
+  const expected = sign(payload);
+  if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  try {
+    const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return session.expiresAt > Date.now() ? session : null;
+  } catch { return null; }
+}
+
+export function getRequestSession(req) {
+  const cookieHeader = typeof req.headers?.cookie === "string" ? req.headers.cookie : "";
+  const cookieToken = cookieHeader.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
+  const authHeader = typeof req.headers?.authorization === "string" ? req.headers.authorization.replace(/^Bearer\s+/i, "") : null;
+  return parseSessionToken(cookieToken || authHeader);
+}
+
+export function setSessionCookie(res, token) {
+  const secure = process.env.VERCEL || process.env.NODE_ENV === "production";
+  res.setHeader("Set-Cookie", `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200${secure ? "; Secure" : ""}`);
+}
+
+export function clearSessionCookie(res) {
+  res.setHeader("Set-Cookie", `${cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+}

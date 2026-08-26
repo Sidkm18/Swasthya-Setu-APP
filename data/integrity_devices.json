@@ -1,0 +1,17 @@
+[
+  {
+    "id": "CC-001",
+    "facilityId": "FAC-DEMO-001",
+    "facilityName": "Swasthya Setu Demo Cold Room",
+    "deviceType": "ESP32 Cold Chain Monitor",
+    "firmwareVersion": "demo-1.0.0",
+    "status": "online",
+    "batchId": "BATCH-2026-041",
+    "vialId": "VIAL-SS-0001",
+    "currentTemperature": 4.5,
+    "currentHumidity": 52,
+    "battery": 86,
+    "lastSeenAt": "2026-08-26T07:45:12.476Z",
+    "dataSource": "Demo / Synthetic Data"
+  }
+]

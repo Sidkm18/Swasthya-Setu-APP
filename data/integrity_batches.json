@@ -1,0 +1,11 @@
+﻿[
+  {
+    "id": "BATCH-2026-041",
+    "vaccineName": "Pentavalent Vaccine",
+    "manufacturer": "Synthetic Demo Manufacturer",
+    "batchNumber": "BATCH-2026-041",
+    "manufactureDate": "2026-06-01",
+    "expiryDate": "2027-06-01",
+    "dataSource": "Demo / Synthetic Data"
+  }
+]

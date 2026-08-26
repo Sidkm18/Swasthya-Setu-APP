@@ -1,0 +1,10 @@
+﻿[
+  {
+    "id": "VIAL-SS-0001",
+    "batchId": "BATCH-2026-041",
+    "qrCode": "SSVIAL:VIAL-SS-0001",
+    "status": "SAFE",
+    "deviceId": "CC-001",
+    "dataSource": "Demo / Synthetic Data"
+  }
+]
