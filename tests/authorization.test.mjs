@@ -135,6 +135,7 @@ try {
 
   assert.equal((await request("GET", "/api/children/22", undefined, user1Cookie)).status, 404);
   assert.equal((await request("GET", "/api/children/22/records", undefined, user1Cookie)).status, 404);
+  assert.equal((await request("GET", "/api/children/22/health-records", undefined, user1Cookie)).status, 404);
   assert.equal((await request("GET", "/api/children/22/vaccine-schedule", undefined, user1Cookie)).status, 404);
   assert.equal((await request("DELETE", "/api/children/22", undefined, user1Cookie)).status, 404);
 
@@ -200,6 +201,14 @@ try {
   assert.deepEqual(
     messages.map((row) => row.conversation_id),
     [conversations[0].id, conversations[0].id, conversations[1].id, conversations[1].id],
+  );
+
+  const tsHandlerSource = readFileSync(new URL("../server/mockApiHandler.ts", import.meta.url), "utf8");
+  assert.ok(
+    tsHandlerSource.includes('const healthRecordsMatch = pathname.match(/^\\/api\\/(?:children\\/)?(\\d+)\\/(?:health-records|records)$/);'),
+  );
+  assert.ok(
+    tsHandlerSource.includes('const ownedChild = getOwnedChild(db, String(sessionUser.id), String(childId));'),
   );
 
   console.log("authorization ownership tests passed");

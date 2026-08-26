@@ -1312,6 +1312,34 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
           }
         }
 
+        const healthRecordsMatch = pathname.match(/^\/api\/(?:children\/)?(\d+)\/(?:health-records|records)$/);
+        if (method === "GET" && healthRecordsMatch) {
+          const childId = Number(healthRecordsMatch[1]);
+          const ownedChild = getOwnedChild(db, String(sessionUser.id), String(childId));
+          if (!ownedChild) {
+            sendJson(res, { error: "Child not found" }, 404);
+            return;
+          }
+          const vaccinations = db.vaccineRecords
+            .filter((record) => record.child_id === childId)
+            .map((record) => ({
+              id: String(record.id),
+              childId: String(record.child_id),
+              vaccineId: String(record.vaccine_id),
+              vaccineName: record.vaccine_name,
+              completedDate: record.completed_date,
+              centerName: record.center_name,
+              notes: record.notes,
+            }));
+          sendJson(res, {
+            childId: String(childId),
+            vaccinations,
+            totalCompleted: vaccinations.length,
+            totalScheduled: db.vaccines.length,
+          });
+          return;
+        }
+
         const scheduleMatch = pathname.match(/^\/api\/children\/(\d+)\/vaccine-schedule$/);
         if (method === "GET" && scheduleMatch) {
           const child = getOwnedChild(db, String(sessionUser.id), String(Number(scheduleMatch[1])));
