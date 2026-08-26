@@ -72,12 +72,26 @@ function Router() {
 
 function AppContent() {
   const [authReady, setAuthReady] = useState(false);
+  const [authFailed, setAuthFailed] = useState(false);
+  const [authAttempt, setAuthAttempt] = useState(0);
   useEffect(() => {
-    fetch("/api/auth/demo-session", {
+    let cancelled = false;
+    void fetch("/api/auth/demo-session", {
       method: "POST",
       credentials: "same-origin",
-    }).finally(() => setAuthReady(true));
-  }, []);
+      cache: "no-store",
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Session bootstrap failed with ${response.status}`);
+        if (!cancelled) setAuthReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setAuthFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authAttempt]);
   const [forceOnboarding, setForceOnboarding] = useState(() => {
     try { return !localStorage.getItem(ONBOARDING_KEY); } catch { return false; }
   });
@@ -103,6 +117,27 @@ function AppContent() {
     setForceOnboarding(false);
     setDismissOnboarding(true);
   };
+
+  if (authFailed && !authReady) {
+    return (
+      <div className="h-screen w-full bg-gray-50 flex items-center justify-center p-6">
+        <div className="max-w-sm text-center">
+          <p className="font-semibold text-gray-900">A secure session could not be started.</p>
+          <p className="mt-2 text-sm text-gray-600">Check the connection and try again.</p>
+          <button
+            type="button"
+            className="mt-5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"
+            onClick={() => {
+              setAuthFailed(false);
+              setAuthAttempt((attempt) => attempt + 1);
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!authReady || (!forceOnboarding && !hasLoadedSetupData)) {
     return (
