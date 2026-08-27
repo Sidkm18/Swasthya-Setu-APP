@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { openPostgresRepository } from "./postgresRepository.js";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const bundledDataDir = path.join(repoRoot, "data");
@@ -104,6 +105,10 @@ function parseSqliteDatabaseUrl(databaseUrl) {
   throw new Error(`Unsupported DATABASE_URL adapter '${databaseUrl}'. Only sqlite/file URLs are currently supported.`);
 }
 
+function isPostgresDatabaseUrl(databaseUrl) {
+  return /^postgres(?:ql)?:\/\//i.test(databaseUrl);
+}
+
 function isDurableStorageRequired(env, demoMode) {
   if (demoMode) {
     return false;
@@ -122,11 +127,15 @@ export function resolveRepositoryConfig(options = {}) {
   }
 
   const databasePath = databaseUrl
-    ? parseSqliteDatabaseUrl(databaseUrl)
+    ? isPostgresDatabaseUrl(databaseUrl)
+      ? null
+      : parseSqliteDatabaseUrl(databaseUrl)
     : resolveDatabasePath(sqliteDatabasePath || defaultSqliteDatabasePath);
 
   return {
-    databasePath: path.resolve(databasePath),
+    databasePath: databasePath ? path.resolve(databasePath) : null,
+    databaseUrl,
+    adapter: databaseUrl && isPostgresDatabaseUrl(databaseUrl) ? "postgres" : "sqlite",
     demoMode,
     seedDataDir: path.resolve(options.seedDataDir ?? env.SWASTHYA_SEED_DATA_DIR ?? bundledDataDir),
     autoSeed: options.autoSeed ?? true,
@@ -891,6 +900,15 @@ class SqliteRepository {
 
 export function openRepository(options = {}) {
   const config = resolveRepositoryConfig(options);
+  if (config.adapter === "postgres") {
+    return openPostgresRepository({
+      ...options,
+      databaseUrl: config.databaseUrl,
+      seedDataDir: config.seedDataDir,
+      autoSeed: config.autoSeed,
+      demoMode: config.demoMode,
+    });
+  }
   const cacheKey = JSON.stringify(config);
   if (!cachedRepositories.has(cacheKey)) {
     cachedRepositories.set(cacheKey, new SqliteRepository(config));

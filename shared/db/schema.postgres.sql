@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS vaccines (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS centers (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS children (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS slots (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS vaccine_records (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS integrity_batches (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS integrity_vials (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS integrity_devices (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS integrity_readings (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS integrity_anomalies (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS integrity_provenance (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS integrity_verifications (id TEXT PRIMARY KEY, payload JSONB NOT NULL);
+
+CREATE INDEX IF NOT EXISTS children_payload_user_idx ON children ((payload->>'user_id'));
+CREATE INDEX IF NOT EXISTS bookings_payload_user_idx ON bookings ((payload->>'user_id'));
+CREATE INDEX IF NOT EXISTS bookings_payload_child_idx ON bookings ((payload->>'child_id'));
+CREATE INDEX IF NOT EXISTS slots_payload_date_idx ON slots ((payload->>'date'));
+CREATE INDEX IF NOT EXISTS messages_payload_conversation_idx ON messages ((payload->>'conversation_id'));
+CREATE INDEX IF NOT EXISTS integrity_readings_payload_device_idx ON integrity_readings ((payload->>'deviceId'));

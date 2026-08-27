@@ -9,7 +9,7 @@ Standalone parent-facing Rakshak Setu web app, prepared for direct GitHub-to-Ver
 - `api/[...path].ts`: Vercel serverless API entry
 - `server/mockApiHandler.ts`: app API source mirrored to the committed JavaScript runtime
 - `shared/`: shared booking and middleware logic
-- `shared/db/`: SQLite repository and schema
+- `shared/db/`: SQLite and Supabase PostgreSQL repositories and schemas
 - `data/`: bundled seed JSON used only for bootstrap/reset
 - `lib/`: local `@workspace/api-client-react` package used by the app
 
@@ -44,7 +44,7 @@ corepack pnpm db:reset
 3. Keep the project root as the repo root.
 4. Set these environment variables in Vercel if needed:
 
-- `DATABASE_URL` is required outside local/demo mode. The current durable adapter supports `sqlite:` and `file:` URLs.
+- `DATABASE_URL` is required outside local/demo mode. Use a `postgresql://` Supabase URL for shared persistence, or `sqlite:`/`file:` URLs for local storage.
 - `AUTH_SECRET` must be set to a stable random secret.
 - `GEMINI_API_KEY` for the optional AI assistant chat
 - `SARVAM_API_KEY` for voice TTS and STT
@@ -67,11 +67,12 @@ The repo is already configured with:
 
 ## Data behavior on Vercel
 
-The live runtime uses SQLite-backed repository storage. Local/demo mode seeds the database from `data/` only when the configured database is empty or when you run the reset script.
+The live runtime uses the adapter selected by `DATABASE_URL`. A Supabase PostgreSQL database is initialized with the repository schema; local/demo mode seeds an empty database from `data/` only when the configured database is empty or when you run the reset script.
 
 Important:
 
 - local development defaults to `SQLITE_DATABASE_PATH=.runtime/sqlite/swasthya-setu.sqlite`
+- Supabase setup: set `DATABASE_URL=postgresql://postgres:<password>@<project-ref>.supabase.co:5432/postgres` in an ignored `.env` file, then run `pnpm db:migrate` and `pnpm db:seed` only for a new/empty project
 - the tracked `data/*.json` files are bootstrap fixtures, not the live database
 - outside local/demo mode, startup fails fast unless `DATABASE_URL` is configured
 - a serverless temp filesystem is not treated as durable production storage

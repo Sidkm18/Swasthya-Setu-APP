@@ -1,7 +1,9 @@
 export type RepositoryRow = Record<string, unknown>;
 
 export type RepositoryConfig = {
-  databasePath: string;
+  databasePath: string | null;
+  databaseUrl?: string;
+  adapter?: "sqlite" | "postgres";
   demoMode: boolean;
   seedDataDir: string;
   autoSeed: boolean;

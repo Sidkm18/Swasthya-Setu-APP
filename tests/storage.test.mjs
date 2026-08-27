@@ -43,6 +43,7 @@ function runNodeScript(scriptPath, env) {
     cwd: repoRoot,
     env: {
       ...process.env,
+      DATABASE_URL: "",
       ...env,
     },
     stdio: "pipe",
