@@ -15,6 +15,13 @@ try {
   if (input.op === "read") {
     const result = await pool.query(`SELECT payload FROM ${table(input.table)} ORDER BY id`);
     process.stdout.write(JSON.stringify(result.rows.map((row) => row.payload)));
+  } else if (input.op === "readAll") {
+    const state = {};
+    for (const name of input.tableNames) {
+      const result = await pool.query(`SELECT payload FROM ${table(name)} ORDER BY id`);
+      state[name] = result.rows.map((row) => row.payload);
+    }
+    process.stdout.write(JSON.stringify(state));
   } else if (input.op === "flush") {
     await pool.query("BEGIN");
     for (const name of input.tableNames) {
