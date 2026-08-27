@@ -1,4 +1,7 @@
 const DEFAULT_TIMEOUT_MS = 8000;
+export function isHardwareMiddlewareConfigured(config = getHardwareMiddlewareConfig()) {
+    return Boolean(config.baseUrl && config.integrationKey);
+}
 export function getHardwareMiddlewareConfig() {
     const baseUrl = (process.env.HARDWARE_MIDDLEWARE_BASE_URL ||
         process.env.MIDDLEWARE_BASE_URL ||
@@ -19,12 +22,13 @@ async function fetchHardwareMiddleware(pathname) {
     if (!config.baseUrl) {
         throw new Error("Hardware middleware is not configured on this machine. Set HARDWARE_MIDDLEWARE_BASE_URL to the hardware PC middleware base URL.");
     }
+    if (!config.integrationKey) {
+        throw new Error("Hardware middleware integration credentials are not configured. Set MIDDLEWARE_INTEGRATION_KEY before using proxy routes.");
+    }
     const headers = {
         Accept: "application/json",
     };
-    if (config.integrationKey) {
-        headers["x-integration-key"] = config.integrationKey;
-    }
+    headers["x-integration-key"] = config.integrationKey;
     const response = await fetch(`${config.baseUrl}${pathname}`, {
         headers,
         signal: AbortSignal.timeout(config.timeoutMs),

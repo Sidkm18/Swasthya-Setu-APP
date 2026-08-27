@@ -6,6 +6,12 @@ export type HardwareMiddlewareConfig = {
   timeoutMs: number;
 };
 
+export function isHardwareMiddlewareConfigured(
+  config: HardwareMiddlewareConfig = getHardwareMiddlewareConfig(),
+): boolean {
+  return Boolean(config.baseUrl && config.integrationKey);
+}
+
 export function getHardwareMiddlewareConfig(): HardwareMiddlewareConfig {
   const baseUrl = (
     process.env.HARDWARE_MIDDLEWARE_BASE_URL ||
@@ -38,13 +44,17 @@ async function fetchHardwareMiddleware(pathname: string) {
     );
   }
 
+  if (!config.integrationKey) {
+    throw new Error(
+      "Hardware middleware integration credentials are not configured. Set MIDDLEWARE_INTEGRATION_KEY before using proxy routes.",
+    );
+  }
+
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
 
-  if (config.integrationKey) {
-    headers["x-integration-key"] = config.integrationKey;
-  }
+  headers["x-integration-key"] = config.integrationKey;
 
   const response = await fetch(`${config.baseUrl}${pathname}`, {
     headers,
