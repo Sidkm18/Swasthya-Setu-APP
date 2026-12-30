@@ -408,7 +408,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -14 }}
-              className="grid w-full max-w-4xl overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 md:grid-cols-[.85fr_1.15fr]"
+              className="family-welcome grid w-full max-w-4xl overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 md:grid-cols-[.85fr_1.15fr]"
             >
               <section className="flex flex-col justify-between gap-4 bg-[#103e42] p-5 text-white md:p-9">
                 <div className="flex items-center gap-2 text-lg font-bold">
@@ -416,7 +416,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                 </div>
                 <div>
                   <p className="hidden text-xs font-semibold uppercase tracking-[.2em] text-teal-200 md:block">Family demo</p>
-                  <h2 className="mb-3 mt-4 hidden text-4xl font-bold leading-tight tracking-tight md:block">One place for family vaccinations.</h2>
+                  <h2 className="mb-3 mt-4 hidden text-3xl font-bold leading-tight tracking-tight text-white md:block lg:text-4xl">One place for family vaccinations.</h2>
                   <p className="hidden leading-relaxed text-teal-50 md:block">Find a centre, choose a slot and keep track of appointments in the Raksha Setu app.</p>
                   <p className="text-sm text-teal-100 md:mt-5">Demo only. Use fictional family details.</p>
                 </div>

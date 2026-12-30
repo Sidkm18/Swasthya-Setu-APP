@@ -89,6 +89,13 @@
     @apply w-full max-w-md bg-background min-h-screen relative sm:border-x sm:border-border overflow-x-hidden;
   }
 
+  /* Keep the phone shell for the parent app. Allow the two standalone
+     previews to use their own desktop grids. */
+  #root:has(.family-welcome, .integrity-preview) {
+    max-width: none;
+    border-inline: 0;
+  }
+
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
     @apply font-semibold tracking-tight text-foreground;

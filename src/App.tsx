@@ -152,7 +152,7 @@ function AppContent() {
     <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
       {showOnboarding ? (
         <Switch>
-          <Route path="/integrity" component={IntegrityDashboard} />
+          <Route path="/integrity"><div className="integrity-preview"><IntegrityDashboard /></div></Route>
           <Route><Onboarding onComplete={handleOnboardingComplete} /></Route>
         </Switch>
       ) : (
