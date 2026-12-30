@@ -1082,7 +1082,8 @@ const translations = {
   },
 };
 
-export type TranslationKey = keyof typeof translations.en;
+type GuideStep = `${'bite' | 'inj' | 'fev'}Step${1 | 2 | 3 | 4 | 5 | 6 | 7}`;
+export type TranslationKey = keyof typeof translations.en | GuideStep;
 export type Language = keyof typeof translations;
 
 export const LANGUAGE_NAMES: Record<Language, string> = {

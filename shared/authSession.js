@@ -3,7 +3,8 @@
 const cookieName = "swasthya_session";
 
 export function isDemoMode() {
-  return process.env.DEMO_MODE === "true" || (!process.env.VERCEL && process.env.NODE_ENV !== "production");
+  if (process.env.DEMO_MODE !== undefined) return process.env.DEMO_MODE === "true";
+  return !process.env.VERCEL && process.env.NODE_ENV !== "production";
 }
 
 function getSecret() {

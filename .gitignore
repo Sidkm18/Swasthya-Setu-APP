@@ -3,3 +3,6 @@ dist
 .vercel
 .env
 *.tsbuildinfo
+
+# Local database and SQLite sidecars
+.runtime/sqlite/*.sqlite*

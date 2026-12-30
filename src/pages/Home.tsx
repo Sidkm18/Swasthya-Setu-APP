@@ -6,7 +6,7 @@ import {
   CheckCircle2, Zap, TrendingUp, Calendar, Clock, CheckCheck,
   Download, X, RotateCcw, History, AlertTriangle
 } from 'lucide-react';
-import { useGetDashboardSummary, useListChildren, useGetVaccineSchedule } from '@workspace/api-client-react';
+import { useGetDashboardSummary, useListChildren, getGetVaccineScheduleQueryKey, useGetVaccineSchedule } from '@workspace/api-client-react';
 import { useTranslation } from '@/lib/i18n';
 import { getGreeting } from '@/lib/utils';
 import { useAppStore } from '@/store';
@@ -419,17 +419,17 @@ const HOME_COPY: Record<Language, {
   vaccineHint: string;
 }> = {
   en: { next: 'Next', today: 'Today', inDays: (days) => `In ${days}d`, vaccineHint: 'Check vial safety' },
-  hi: { next: 'à¤…à¤—à¤²à¤¾', today: 'à¤†à¤œ', inDays: (days) => `${days} à¤¦à¤¿à¤¨ à¤®à¥‡à¤‚`, vaccineHint: 'à¤µà¤¾à¤¯à¤² à¤¸à¥à¤°à¤•à¥à¤·à¤¾ à¤œà¤¾à¤‚à¤šà¥‡à¤‚' },
-  mr: { next: 'à¤ªà¥à¤¢à¥€à¤²', today: 'à¤†à¤œ', inDays: (days) => `${days} à¤¦à¤¿à¤µà¤¸à¤¾à¤‚à¤¨à¥€`, vaccineHint: 'à¤µà¥à¤¹à¤¾à¤¯à¤² à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ à¤†à¤¹à¥‡ à¤•à¤¾ à¤ªà¤¾à¤¹à¤¾' },
-  bn: { next: 'à¦ªà¦°à¦¬à¦°à§à¦¤à§€', today: 'à¦†à¦œ', inDays: (days) => `${days} à¦¦à¦¿à¦¨à§‡à¦° à¦®à¦§à§à¦¯à§‡`, vaccineHint: 'à¦­à¦¾à§Ÿà¦¾à¦² à¦¨à¦¿à¦°à¦¾à¦ªà¦¤à§à¦¤à¦¾ à¦¦à§‡à¦–à§à¦¨' },
-  te: { next: 'à°¤à°¦à±à°ªà°°à°¿', today: 'à°ˆ à°°à±‹à°œà±', inDays: (days) => `${days} à°°à±‹à°œà±à°²à±à°²à±‹`, vaccineHint: 'à°µà°¯à°²à± à°¸à±à°°à°•à±à°·à°¿à°¤à°®à°¾ à°šà±‚à°¡à°‚à°¡à°¿' },
-  ta: { next: 'à®…à®Ÿà¯à®¤à¯à®¤à¯', today: 'à®‡à®©à¯à®±à¯', inDays: (days) => `${days} à®¨à®¾à®³à®¿à®²à¯`, vaccineHint: 'à®µà®¯à®²à¯ à®ªà®¾à®¤à¯à®•à®¾à®ªà¯à®ªà¯ˆ à®ªà®¾à®°à¯à®•à¯à®•à®µà¯à®®à¯' },
-  kn: { next: 'à²®à³à²‚à²¦à²¿à²¨à²¦à³', today: 'à²‡à²‚à²¦à³', inDays: (days) => `${days} à²¦à²¿à²¨à²—à²³à²²à³à²²à²¿`, vaccineHint: 'à²µà²¯à²²à³ à²¸à³à²°à²•à³à²·à²¤à³† à²¨à³‹à²¡à²¿' },
-  gu: { next: 'àª†àª—àª³àª¨à«àª‚', today: 'àª†àªœà«‡', inDays: (days) => `${days} àª¦àª¿àªµàª¸àª®àª¾àª‚`, vaccineHint: 'àªµàª¾àª¯àª² àª¸àª²àª¾àª®àª¤à«€ àª¤àªªàª¾àª¸à«‹' },
-  ml: { next: 'à´…à´Ÿàµà´¤àµà´¤à´¤àµ', today: 'à´‡à´¨àµà´¨àµ', inDays: (days) => `${days} à´¦à´¿à´µà´¸à´¤àµà´¤à´¿àµ½`, vaccineHint: 'à´µà´¯àµ½ à´¸àµà´°à´•àµà´· à´¨àµ‹à´•àµà´•àµ‚' },
-  pa: { next: 'à¨…à¨—à¨²à¨¾', today: 'à¨…à©±à¨œ', inDays: (days) => `${days} à¨¦à¨¿à¨¨ à¨µà¨¿à©±à¨š`, vaccineHint: 'à¨µà¨¾à¨‡à¨² à¨¸à©à¨°à©±à¨–à¨¿à¨† à¨µà©‡à¨–à©‹' },
-  or: { next: 'à¬ªà¬°à¬¬à¬°à­à¬¤à­à¬¤à­€', today: 'à¬†à¬œà¬¿', inDays: (days) => `${days} à¬¦à¬¿à¬¨à¬°à­‡`, vaccineHint: 'à¬­à¬¾à¬‡à¬†à¬² à¬¸à­à¬°à¬•à­à¬·à¬¾ à¬¦à­‡à¬–à¬¨à­à¬¤à­' },
-  as: { next: 'à¦ªà§°à§±à§°à§à¦¤à§€', today: 'à¦†à¦œà¦¿', inDays: (days) => `${days} à¦¦à¦¿à¦¨à¦¤`, vaccineHint: 'à¦­à¦¾à§Ÿà§‡à¦² à¦¸à§à§°à¦•à§à¦·à¦¾ à¦šà¦¾à¦“à¦•' },
+  hi: { next: 'अगला', today: 'आज', inDays: (days) => `${days} दिन में`, vaccineHint: 'वायल सुरक्षा जांचें' },
+  mr: { next: 'पुढील', today: 'आज', inDays: (days) => `${days} दिवसांनी`, vaccineHint: 'व्हायल सुरक्षित आहे का पाहा' },
+  bn: { next: 'পরবর্তী', today: 'আজ', inDays: (days) => `${days} দিনের মধ্যে`, vaccineHint: 'ভায়াল নিরাপত্তা দেখুন' },
+  te: { next: 'తదుపరి', today: 'ఈ రోజు', inDays: (days) => `${days} రోజుల్లో`, vaccineHint: 'వయల్ సురక్షితమా చూడండి' },
+  ta: { next: 'அடுத்து', today: 'இன்று', inDays: (days) => `${days} நாளில்`, vaccineHint: 'வயல் பாதுகாப்பை பார்க்கவும்' },
+  kn: { next: 'ಮುಂದಿನದು', today: 'ಇಂದು', inDays: (days) => `${days} ದಿನಗಳಲ್ಲಿ`, vaccineHint: 'ವಯಲ್ ಸುರಕ್ಷತೆ ನೋಡಿ' },
+  gu: { next: 'આગળનું', today: 'આજે', inDays: (days) => `${days} દિવસમાં`, vaccineHint: 'વાયલ સલામતી તપાસો' },
+  ml: { next: 'അടുത്തത്', today: 'ഇന്ന്', inDays: (days) => `${days} ദിവസത്തിൽ`, vaccineHint: 'വയൽ സുരക്ഷ നോക്കൂ' },
+  pa: { next: 'ਅਗਲਾ', today: 'ਅੱਜ', inDays: (days) => `${days} ਦਿਨ ਵਿੱਚ`, vaccineHint: 'ਵਾਇਲ ਸੁਰੱਖਿਆ ਵੇਖੋ' },
+  or: { next: 'ପରବର୍ତ୍ତୀ', today: 'ଆଜି', inDays: (days) => `${days} ଦିନରେ`, vaccineHint: 'ଭାଇଆଲ ସୁରକ୍ଷା ଦେଖନ୍ତୁ' },
+  as: { next: 'পৰৱৰ্তী', today: 'আজি', inDays: (days) => `${days} দিনত`, vaccineHint: 'ভায়েল সুৰক্ষা চাওক' },
 };
 
 export default function Home() {
@@ -441,7 +441,7 @@ export default function Home() {
   const { data: childrenList } = useListChildren();
   const { data: vaccineSchedule } = useGetVaccineSchedule(
     activeChildId ? String(activeChildId) : '',
-    { query: { enabled: !!activeChildId } }
+    { query: { queryKey: getGetVaccineScheduleQueryKey(activeChildId ? String(activeChildId) : ''), enabled: !!activeChildId } }
   );
 
   const todayDate = useMemo(() => new Date(), []);

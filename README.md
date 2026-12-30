@@ -1,41 +1,43 @@
-# Rakshak Setu App
+# Swasthya Setu
 
-Standalone parent-facing Rakshak Setu web app, prepared for direct GitHub-to-Vercel deployment.
+A multilingual family vaccination demo with two ways to explore the project. The parent app, Raksha Setu, covers family profiles, centre selection and bookings. The cold-chain simulator lets you trace a synthetic sensor event to a vial verification result.
 
-## What is included
+**[Watch the cold-chain demos](https://swasthya-set.vercel.app/#demos)** · [Booking workflow](shared/appointmentWorkflow.js) · [Capacity tests](tests/booking-integrity.test.mjs) · [Ownership tests](tests/authorization.test.mjs)
 
-- `src/`: full app UI
-- `public/`: static assets and India health-facility data
-- `api/[...path].ts`: Vercel serverless API entry
-- `server/mockApiHandler.ts`: app API source mirrored to the committed JavaScript runtime
-- `shared/`: shared booking and middleware logic
-- `shared/db/`: SQLite and Supabase PostgreSQL repositories and schemas
-- `data/`: bundled seed JSON used only for bootstrap/reset
-- `lib/`: local `@workspace/api-client-react` package used by the app
+![Language selection and cold-chain simulator shortcut](docs/family-demo.jpg)
 
-## Local development
+The showcase is a separate presentation. To try the application in this repository, run it locally with fictional details. The sample records and simulator results have no clinical use.
 
-1. Install dependencies:
+## Run locally
 
-```bash
-corepack pnpm install
+Use Node.js 22.13+ and pnpm 10 or newer. No external service is required for local booking or the simulator.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev --host 127.0.0.1
 ```
 
-2. Start the app:
+Open [localhost:3000](http://localhost:3000) and choose a language, or follow **Try the cold-chain simulator** without completing family setup. See the [walkthrough](#vaccine-integrity-mvp) below.
 
-```bash
-corepack pnpm dev
+## Verify the project
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm runtime:check
+pnpm build
 ```
 
-Optional database commands:
+The test suite exercises concurrent requests for the final slot, duplicate submissions, family ownership, demo sessions and simulator events. The [PostgreSQL smoke test](tests/postgres-repository.test.mjs) is opt-in. Local tests use SQLite by default.
 
-```bash
-corepack pnpm db:migrate
-corepack pnpm db:seed
-corepack pnpm db:reset
-```
+| Area | Where to look |
+| --- | --- |
+| React UI and API client | [src](src) and [lib](lib) |
+| Vercel entry and active API | [api/handler.js](api/handler.js) and [server/mockApiHandler.js](server/mockApiHandler.js) |
+| Storage | [SQLite](shared/db/sqliteRepository.js) and [PostgreSQL](shared/db/postgresRepository.js) |
+| Demo fixtures | [data](data) |
 
-3. Open `http://localhost:3000`
+For a new local database, use `pnpm db:migrate` and `pnpm db:seed`. The `pnpm db:reset` command replaces the selected database contents with fixtures. Use it only on a disposable demo database.
 
 ## Vercel deployment
 
@@ -52,6 +54,7 @@ corepack pnpm db:reset
 - `SARVAM_TTS_MODEL` (defaults to `bulbul:v3`)
 - `SARVAM_TTS_SPEAKER` (defaults to `priya`)
 - `HARDWARE_MIDDLEWARE_BASE_URL`
+- `INTEGRITY_GATEWAY_KEY` for device readings sent with the `x-gateway-key` header
 - `MIDDLEWARE_INTEGRATION_KEY`
 - `HARDWARE_MIDDLEWARE_TIMEOUT_MS`
 
@@ -78,7 +81,6 @@ Important:
 - a serverless temp filesystem is not treated as durable production storage
 
 The current deployment boundary is intentional: if you do not configure a durable database URL, the app does not claim production persistence.
-# Swasthya Setu Runtime and Integrity Notes
 
 ## Runtime source of truth
 
@@ -91,7 +93,7 @@ The current Vercel and local-development entry points execute the committed Java
 - `shared/hardwareMiddleware.js`
 - `shared/runtimeData.js`
 
-The parallel TypeScript files remain for type/reference parity. They are not imported by the active API runtime. Run `pnpm runtime:check` to verify the runtime entry-point contract. Future backend changes must update the active `.js` runtime or establish a real TypeScript emission step before switching imports.
+The TypeScript files are partial references. They are not imported by the active API runtime. Run `pnpm runtime:check` to verify the runtime entry-point contract. Future backend changes must update the active `.js` runtime or establish a real TypeScript emission step before switching imports.
 
 ## Vaccine Integrity MVP
 
@@ -115,14 +117,15 @@ The simulator posts through the same ingestion API used by a future gateway:
 - `GET /api/integrity/provenance/:entityId`
 - `POST /api/integrity/provenance/:entityId/verify`
 
-The provenance implementation is a local cryptographic audit chain, not blockchain. U-WIN/eVIN are represented only by synthetic adapter interfaces in `shared/integrationAdapters.js`; no live government integration is claimed.
+The simulator records provenance in a local audit chain. U-WIN/eVIN are represented only by synthetic adapter interfaces in `shared/integrationAdapters.js`; no live government integration is claimed.
 
 ## Modes
 
 - **Local development:** Vite serves the frontend and intercepts `/api` requests with the committed JavaScript handler.
 - **Demo mode:** The seeded integrity device and deterministic scenarios require no hardware or external service.
 - **Real hardware mode:** A gateway can post readings to the same device ingestion endpoint. The existing middleware proxy remains available for legacy PIN lookup, but private LAN URLs are not required for demo mode.
-- **Production integration:** Replace JSON repositories and mock adapters with durable storage and authorized U-WIN/eVIN adapters. Do not use synthetic data as government data.
+- **Production integration:** The demo adapters have no access to live government records.
+
 ## Demo authentication
 
 Local development uses a demo-only session bootstrap by default. Set `DEMO_MODE=true` explicitly when running in a production-like environment. `AUTH_SECRET` must be a stable random secret outside local demo mode. The Settings page can sign out or create another isolated demo user using a simulated OTP; the displayed OTP is intentionally not identity verification. Configure `DEMO_OTP_TTL_MS` and `DEMO_OTP_MAX_ATTEMPTS` to control its short-lived challenge.

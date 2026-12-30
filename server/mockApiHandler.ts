@@ -1,3 +1,4 @@
+import { enforceRateLimit } from "../shared/rateLimit.js";
 import {
   BookingWorkflowError,
   cancelSharedBooking,
@@ -148,7 +149,6 @@ function getSarvamApiKey(): string { return process.env.SARVAM_API_KEY?.trim() |
 function getSarvamSttModel(): string { return process.env.SARVAM_STT_MODEL || "saaras:v3"; }
 function getSarvamTtsModel(): string { return process.env.SARVAM_TTS_MODEL || "bulbul:v3"; }
 function getSarvamTtsSpeaker(): string { return process.env.SARVAM_TTS_SPEAKER || "priya"; }
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim();
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 function readJsonArray<T>(filePath: string): T[] {
@@ -411,7 +411,7 @@ function buildAssistantActionData(
   intent: AssistantIntent,
   body: { lat?: number; lng?: number },
   nearestCenters: CenterRow[],
-  child: ChildRow | undefined,
+  child: ChildRow | null | undefined,
   childSchedule: ReturnType<typeof computeSchedule> | null,
 ) {
   if (intent === "EMERGENCY") {
@@ -494,7 +494,7 @@ function buildAssistantActionData(
 function buildAssistantFallback(
   intent: AssistantIntent,
   _language: string,
-  child: ChildRow | undefined,
+  child: ChildRow | null | undefined,
 ): AssistantPayload {
   if (intent === "EMERGENCY") {
     return {
@@ -715,12 +715,13 @@ function coerceAssistantType(value: string | undefined, fallback: AssistantType)
 async function generateGeminiAssistantReply(input: {
   rawMessage: string;
   appLanguage: string;
-  child: ChildRow | undefined;
+  child: ChildRow | null | undefined;
   childSchedule: ReturnType<typeof computeSchedule> | null;
   nearestCenters: CenterRow[];
   liveBookings: ReturnType<typeof listSharedBookings>;
   fallbackIntent: AssistantIntent;
 }): Promise<AssistantPayload | null> {
+  const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim();
   if (!GEMINI_API_KEY) return null;
 
   const scheduleSummary = input.childSchedule
@@ -936,17 +937,23 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
     return;
   }
 
-  const publicPath =
-    pathname === "/api/healthz" ||
-    pathname === "/api/location/approx" ||
-    pathname.startsWith("/api/voice/") ||
-    pathname.startsWith("/api/hardware/") ||
-    pathname.startsWith("/api/integrity/") ||
-    pathname === "/api/auth/session";
+  const publicPath = pathname === "/api/healthz" || pathname === "/api/location/approx";
   const session = getRequestSession(req);
   if (!publicPath && !session) { sendJson(res, { error: "Authentication required" }, 401); return; }
   const sessionUser = session ? db.users.find((row) => String(row.id) === String(session.userId)) ?? null : null;
   if (!publicPath && !sessionUser) { sendJson(res, { error: "Authenticated user not found" }, 401); return; }
+
+  if (sessionUser && pathname.startsWith("/api/voice/")) {
+    const stt = pathname === "/api/voice/stt";
+    const limit = enforceRateLimit(pathname + ":" + sessionUser.id, {
+      windowMs: stt ? 1000 : 60000, maxRequests: stt ? 1 : 60,
+    });
+    if (!limit.allowed) {
+      res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+      sendJson(res, { error: "Please wait before trying voice again." }, 429);
+      return;
+    }
+  }
 
         if (method === "POST" && pathname === "/api/voice/stt") {
           try {
@@ -994,13 +1001,13 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
             const searchText = url?.searchParams.get("text")?.trim();
             const searchLanguageCode = url?.searchParams.get("languageCode")?.trim();
             const searchRate = url?.searchParams.get("rate");
-            const body = method === "POST"
+            const body: { text?: string; languageCode?: string; rate?: number } = method === "POST"
               ? await parseJsonBody(req, voiceTtsPostSchema, { maxBytes: 8192 })
               : {};
 
             const text = searchText || body.text?.trim() || "";
-            if (!text) {
-              sendJson(res, { error: "Text is required" }, 400);
+            if (!text || text.length > 2500) {
+              sendJson(res, { error: "Text must contain 1 to 2500 characters" }, 400);
               return;
             }
 
@@ -1073,7 +1080,7 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
                 configuredBaseUrl: config.baseUrl || null,
                 timeoutMs: config.timeoutMs,
               },
-              config.baseUrl ? 502 : 503,
+              config.baseUrl && config.integrationKey ? 502 : 503,
             );
           }
           return;
@@ -1093,9 +1100,14 @@ export async function handleApiRequest(req: NodeLikeRequest, res: NodeLikeRespon
                 timeoutMs: config.timeoutMs,
                 containerPin: decodeURIComponent(hardwarePinMatch[1]),
               },
-              config.baseUrl ? 502 : 503,
+              config.baseUrl && config.integrationKey ? 502 : 503,
             );
           }
+          return;
+        }
+
+        if (!sessionUser) {
+          sendJson(res, { error: "Authentication required" }, 401);
           return;
         }
 

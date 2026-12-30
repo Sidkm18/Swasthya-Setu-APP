@@ -3,6 +3,10 @@ import test from "node:test";
 import { Readable } from "node:stream";
 import { createRepositoryHarness } from "./helpers/repositoryHarness.mjs";
 
+// Keep valid slot fixtures in the future regardless of when the suite runs.
+const today = Date.now();
+const slotDates = [4, 5, 6, 7].map(days => new Date(today + days * 86400000).toISOString().slice(0, 10));
+
 process.env.DEMO_MODE = "true";
 process.env.AUTH_SECRET = "task-4-test-secret";
 
@@ -167,7 +171,7 @@ async function seedBookingFixtures(overrides = {}) {
         id: "slot-1",
         center_id: "center-1",
         center_name: "Test PHC",
-        date: "2026-09-10",
+        date: slotDates[0],
         start_time: "09:00 AM",
         end_time: "10:00 AM",
         capacity: 1,
@@ -178,7 +182,7 @@ async function seedBookingFixtures(overrides = {}) {
         id: "slot-2",
         center_id: "center-1",
         center_name: "Test PHC",
-        date: "2026-09-11",
+        date: slotDates[1],
         start_time: "09:00 AM",
         end_time: "10:00 AM",
         capacity: 2,
@@ -189,7 +193,7 @@ async function seedBookingFixtures(overrides = {}) {
         id: "slot-3",
         center_id: "center-2",
         center_name: "Backup PHC",
-        date: "2026-09-11",
+        date: slotDates[1],
         start_time: "09:00 AM",
         end_time: "10:00 AM",
         capacity: 2,
@@ -253,7 +257,7 @@ test("rejects malformed JSON and oversized booking bodies", async () => {
       childId: "11",
       vaccineId: "1",
       centerId: "center-1",
-      date: "2026-09-10",
+      date: slotDates[0],
       time: "09:00 AM - 10:00 AM",
       notes: "x".repeat(50_000),
     },
@@ -270,7 +274,7 @@ test("rejects invalid booking identifiers and schedules", async () => {
     body: {
       childId: "11",
       centerId: "center-1",
-      date: "2026-09-10",
+      date: slotDates[0],
       time: "09:00 AM - 10:00 AM",
     },
     cookie: parent1Cookie,
@@ -282,7 +286,7 @@ test("rejects invalid booking identifiers and schedules", async () => {
       childId: "11",
       vaccineId: "1",
       centerId: "missing-center",
-      date: "2026-09-10",
+      date: slotDates[0],
       time: "09:00 AM - 10:00 AM",
     },
     cookie: parent1Cookie,
@@ -294,7 +298,7 @@ test("rejects invalid booking identifiers and schedules", async () => {
       childId: "11",
       vaccineId: "999",
       centerId: "center-1",
-      date: "2026-09-10",
+      date: slotDates[0],
       time: "09:00 AM - 10:00 AM",
     },
     cookie: parent1Cookie,
@@ -318,7 +322,7 @@ test("rejects invalid booking identifiers and schedules", async () => {
       childId: "11",
       vaccineId: "1",
       centerId: "center-1",
-      date: "2026-09-10",
+      date: slotDates[0],
       time: "whenever works",
     },
     cookie: parent1Cookie,
@@ -334,7 +338,7 @@ test("rejects a foreign child booking request", async () => {
       childId: "22",
       vaccineId: "1",
       centerId: "center-1",
-      date: "2026-09-10",
+      date: slotDates[0],
       time: "09:00 AM - 10:00 AM",
     },
     cookie: parent1Cookie,
@@ -351,7 +355,7 @@ test("rejects duplicate active bookings for the same child and slot", async () =
       childId: "11",
       vaccineId: "1",
       centerId: "center-1",
-      date: "2026-09-11",
+      date: slotDates[1],
       time: "09:00 AM - 10:00 AM",
     },
     cookie: parent1Cookie,
@@ -363,7 +367,7 @@ test("rejects duplicate active bookings for the same child and slot", async () =
       childId: "11",
       vaccineId: "1",
       centerId: "center-1",
-      date: "2026-09-11",
+      date: slotDates[1],
       time: "09:00 AM - 10:00 AM",
     },
     cookie: parent1Cookie,
@@ -379,7 +383,7 @@ test("allows the same child and time at a different center", async () => {
       childId: "11",
       vaccineId: "1",
       centerId: "center-1",
-      date: "2026-09-11",
+      date: slotDates[1],
       time: "09:00 AM - 10:00 AM",
     },
     cookie: parent1Cookie,
@@ -391,7 +395,7 @@ test("allows the same child and time at a different center", async () => {
       childId: "11",
       vaccineId: "1",
       centerId: "center-2",
-      date: "2026-09-11",
+      date: slotDates[1],
       time: "09:00 AM - 10:00 AM",
     },
     cookie: parent1Cookie,
@@ -408,7 +412,7 @@ test("replays the original booking for the same idempotency key", async () => {
     childId: "11",
     vaccineId: "1",
     centerId: "center-1",
-    date: "2026-09-11",
+    date: slotDates[1],
     time: "09:00 AM - 10:00 AM",
   };
 
@@ -428,7 +432,7 @@ test("replays the original booking for the same idempotency key", async () => {
   assert.equal(replay.body.appointmentId, first.body.appointmentId);
 
   const bookings = await harness.repository.bookings.list();
-  const matching = bookings.filter((booking) => booking.child_id === 11 && booking.date === "2026-09-11");
+  const matching = bookings.filter((booking) => booking.child_id === 11 && booking.date === slotDates[1]);
   assert.equal(matching.length, 1);
 });
 
@@ -441,7 +445,7 @@ test("enforces slot capacity under concurrent booking attempts", async () => {
         childId: "11",
         vaccineId: "1",
         centerId: "center-1",
-        date: "2026-09-10",
+        date: slotDates[0],
         time: "09:00 AM - 10:00 AM",
       },
       cookie: parent1Cookie,
@@ -452,7 +456,7 @@ test("enforces slot capacity under concurrent booking attempts", async () => {
         childId: "12",
         vaccineId: "1",
         centerId: "center-1",
-        date: "2026-09-10",
+        date: slotDates[0],
         time: "09:00 AM - 10:00 AM",
       },
       cookie: parent1Cookie,

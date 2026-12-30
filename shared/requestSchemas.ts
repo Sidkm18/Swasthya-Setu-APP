@@ -47,7 +47,7 @@ function flattenIssues(error: z.ZodError): string[] {
 
 export async function parseJsonBody<T>(
   req: { on: (event: string, handler: (chunk?: Buffer | string) => void) => void },
-  schema: z.ZodSchema<T>,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
   options: { maxBytes?: number; emptyBodyValue?: unknown } = {},
 ): Promise<T> {
   const maxBytes = options.maxBytes ?? 32 * 1024;

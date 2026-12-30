@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+import { enforceRateLimit } from "../shared/rateLimit.js";
 import { BookingWorkflowError, cancelSharedBooking, createSharedBooking, getOwnedChild, getOwnedChildren, getSharedBooking, listSharedBookings, rescheduleSharedBooking, } from "../shared/appointmentWorkflow.js";
 import { fetchHardwareMiddlewareInfo, getHardwareMiddlewareConfig, lookupHardwareContainerPin, } from "../shared/hardwareMiddleware.js";
 import { getDataFilePath } from "../shared/runtimeData.js";
@@ -23,7 +25,6 @@ function getSarvamApiKey() { return process.env.SARVAM_API_KEY?.trim() || ""; }
 function getSarvamSttModel() { return process.env.SARVAM_STT_MODEL || "saaras:v3"; }
 function getSarvamTtsModel() { return process.env.SARVAM_TTS_MODEL || "bulbul:v3"; }
 function getSarvamTtsSpeaker() { return process.env.SARVAM_TTS_SPEAKER || "priya"; }
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 function readJsonArray(filePath) {
     return sharedReadJsonArray(filePath);
@@ -472,6 +473,7 @@ function coerceAssistantType(value, fallback) {
     return allowed.includes(value) ? value : fallback;
 }
 async function generateGeminiAssistantReply(input) {
+    const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim();
     if (!GEMINI_API_KEY)
         return null;
     const scheduleSummary = input.childSchedule
@@ -651,11 +653,34 @@ export async function handleApiRequest(req, res) {
         sendJson(res, { authenticated: true, user: toUserProfile(user), role: session.role });
         return;
     }
-    const publicPath = pathname === "/api/healthz" || pathname === "/api/location/approx" || pathname.startsWith("/api/voice/") || pathname.startsWith("/api/hardware/") || pathname.startsWith("/api/integrity/") || pathname === "/api/auth/session";
+    const readingMatch = pathname.match(/^\/api\/integrity\/devices\/([^/]+)\/readings$/);
+    const ingest = method === "POST" && Boolean(readingMatch);
+    if (ingest) {
+        const supplied = req.headers?.["x-gateway-key"];
+        const key = Buffer.from(process.env.INTEGRITY_GATEWAY_KEY?.trim() || "");
+        const received = Buffer.from(typeof supplied === "string" ? supplied : "");
+        if (!key.length || key.length !== received.length || !timingSafeEqual(key, received)) {
+            sendJson(res, { error: "Gateway authentication required" }, 401);
+            return;
+        }
+    }
+    const publicPath = pathname === "/api/healthz" || pathname === "/api/location/approx" ||
+        ingest || (isDemoMode() && pathname.startsWith("/api/integrity/"));
     const session = getRequestSession(req);
     if (!publicPath && !session) { sendJson(res, { error: "Authentication required" }, 401); return; }
     const sessionUser = session ? db.users.find((row) => String(row.id) === String(session.userId)) : null;
     if (!publicPath && !sessionUser) { sendJson(res, { error: "Authenticated user not found" }, 401); return; }
+    if (pathname.startsWith("/api/voice/")) {
+        const stt = pathname === "/api/voice/stt";
+        const limit = enforceRateLimit(pathname + ":" + sessionUser.id, {
+            windowMs: stt ? 1000 : 60000, maxRequests: stt ? 1 : 60,
+        });
+        if (!limit.allowed) {
+            res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+            sendJson(res, { error: "Please wait before trying voice again." }, 429);
+            return;
+        }
+    }
     if (method === "POST" && pathname === "/api/voice/stt") {
         try {
             const body = await parseJsonBody(req, voiceSttSchema, { maxBytes: 6500000 });
@@ -700,8 +725,8 @@ export async function handleApiRequest(req, res) {
                 ? await parseJsonBody(req, voiceTtsPostSchema, { maxBytes: 8192 })
                 : {};
             const text = searchText || body.text?.trim() || "";
-            if (!text) {
-                sendJson(res, { error: "Text is required" }, 400);
+            if (!text || text.length > 2500) {
+                sendJson(res, { error: "Text must contain 1 to 2500 characters" }, 400);
                 return;
             }
             const languageCode = searchLanguageCode || body.languageCode || "en-IN";
@@ -763,7 +788,7 @@ export async function handleApiRequest(req, res) {
         sendJson(res, { error: "Device registration is not exposed in demo mode; use seeded devices." }, 405);
         return;
     }
-    const readingMatch = pathname.match(/^\/api\/integrity\/devices\/([^/]+)\/readings$/);
+
     if (method === "GET" && readingMatch) {
         sendJson(res, listDeviceReadings(decodeURIComponent(readingMatch[1])));
         return;
@@ -822,7 +847,7 @@ export async function handleApiRequest(req, res) {
                 error: error instanceof Error ? error.message : "Unable to reach hardware middleware",
                 configuredBaseUrl: config.baseUrl || null,
                 timeoutMs: config.timeoutMs,
-            }, config.baseUrl ? 502 : 503);
+            }, config.baseUrl && config.integrationKey ? 502 : 503);
         }
         return;
     }
@@ -838,7 +863,7 @@ export async function handleApiRequest(req, res) {
                 configuredBaseUrl: config.baseUrl || null,
                 timeoutMs: config.timeoutMs,
                 containerPin: decodeURIComponent(hardwarePinMatch[1]),
-            }, config.baseUrl ? 502 : 503);
+            }, config.baseUrl && config.integrationKey ? 502 : 503);
         }
         return;
     }

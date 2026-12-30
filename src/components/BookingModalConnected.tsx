@@ -13,7 +13,7 @@ import {
   Loader2,
   AlertTriangle,
 } from 'lucide-react';
-import { useGetVaccineSchedule, useListChildren } from '@workspace/api-client-react';
+import { getGetVaccineScheduleQueryKey, useGetVaccineSchedule, useListChildren } from '@workspace/api-client-react';
 import SwasthyaSewaGuide from '@/components/SwasthyaSewaGuide';
 import { useAppStore } from '@/store';
 import { getVoicePrompt } from '@/lib/voicePrompts';
@@ -78,7 +78,7 @@ export default function BookingModalConnected({
   const { data: children } = useListChildren();
   const child = children?.find((row) => row.id === activeChildId) || children?.[0];
   const { data: schedule } = useGetVaccineSchedule(activeChildId || child?.id || '', {
-    query: { enabled: !!(activeChildId || child?.id) },
+    query: { queryKey: getGetVaccineScheduleQueryKey(activeChildId || child?.id || ''), enabled: !!(activeChildId || child?.id) },
   });
 
   const createMutation = useCreateLiveBooking();

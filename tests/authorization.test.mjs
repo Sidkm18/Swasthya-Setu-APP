@@ -3,6 +3,10 @@ import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { createRepositoryHarness } from "./helpers/repositoryHarness.mjs";
 
+// Keep valid slot fixtures in the future regardless of when the suite runs.
+const today = Date.now();
+const slotDates = [4, 5, 6, 7].map(days => new Date(today + days * 86400000).toISOString().slice(0, 10));
+
 process.env.DEMO_MODE = "true";
 process.env.AUTH_SECRET = "task-2-test-secret";
 
@@ -32,7 +36,7 @@ await harness.reset({
       vaccine_name: "BCG",
       center_id: "center-1",
       center_name: "Center 1",
-      date: "2026-08-30",
+      date: slotDates[0],
       time: "09:00 AM - 10:00 AM",
       status: "booked",
       appointment_id: "appt-user-1",
@@ -57,7 +61,7 @@ await harness.reset({
       vaccine_name: "BCG",
       center_id: "center-2",
       center_name: "Center 2",
-      date: "2026-08-31",
+      date: slotDates[1],
       time: "11:00 AM - 12:00 PM",
       status: "booked",
       appointment_id: "appt-user-2",
@@ -76,9 +80,9 @@ await harness.reset({
     },
   ],
   "slots.json": [
-    { id: "slot-user-1", center_id: "center-1", center_name: "Center 1", date: "2026-08-30", start_time: "09:00 AM", end_time: "10:00 AM", capacity: 5, booked: 1, created_at: "2026-08-26T10:00:00.000Z" },
-    { id: "slot-user-2", center_id: "center-2", center_name: "Center 2", date: "2026-08-31", start_time: "11:00 AM", end_time: "12:00 PM", capacity: 5, booked: 1, created_at: "2026-08-26T11:00:00.000Z" },
-    { id: "slot-user-2-new", center_id: "center-2", center_name: "Center 2", date: "2026-09-01", start_time: "01:00 PM", end_time: "02:00 PM", capacity: 5, booked: 0, created_at: "2026-08-26T12:00:00.000Z" },
+    { id: "slot-user-1", center_id: "center-1", center_name: "Center 1", date: slotDates[0], start_time: "09:00 AM", end_time: "10:00 AM", capacity: 5, booked: 1, created_at: "2026-08-26T10:00:00.000Z" },
+    { id: "slot-user-2", center_id: "center-2", center_name: "Center 2", date: slotDates[1], start_time: "11:00 AM", end_time: "12:00 PM", capacity: 5, booked: 1, created_at: "2026-08-26T11:00:00.000Z" },
+    { id: "slot-user-2-new", center_id: "center-2", center_name: "Center 2", date: slotDates[2], start_time: "01:00 PM", end_time: "02:00 PM", capacity: 5, booked: 0, created_at: "2026-08-26T12:00:00.000Z" },
   ],
   "conversations.json": [],
   "messages.json": [],
@@ -148,7 +152,7 @@ try {
   assert.deepEqual((await request("GET", "/api/bookings?childId=22", undefined, user1Cookie)).body, []);
   assert.equal((await request("GET", "/api/bookings/appt-user-2", undefined, user1Cookie)).status, 404);
   assert.equal((await request("DELETE", "/api/bookings/appt-user-2", undefined, user1Cookie)).status, 404);
-  assert.equal((await request("POST", "/api/bookings/appt-user-2/reschedule", { newDate: "2026-09-02", newTime: "03:00 PM - 04:00 PM" }, user1Cookie)).status, 404);
+  assert.equal((await request("POST", "/api/bookings/appt-user-2/reschedule", { newDate: slotDates[3], newTime: "03:00 PM - 04:00 PM" }, user1Cookie)).status, 404);
 
   const created = await request("POST", "/api/bookings", {
     childId: "22",
@@ -158,7 +162,7 @@ try {
     centerAddress: "Address 2",
     centerCity: "Pune",
     sessionSite: "Center 2",
-    date: "2026-09-01",
+    date: slotDates[2],
     time: "01:00 PM - 02:00 PM",
   }, user2Cookie);
   assert.equal(created.status, 201);

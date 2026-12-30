@@ -1,3 +1,4 @@
+import { Link } from 'wouter';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -8,7 +9,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Languages,
+  ArrowUpRight,
   MapPin,
   ShieldCheck,
   Sparkles,
@@ -41,20 +42,7 @@ import type { Language } from '@/store';
 
 type SetupField = 'parent' | 'child' | 'dob' | 'birthVaccines' | 'gender' | 'permissions';
 
-const LANGS: Array<{ code: Language; accent: string }> = [
-  { code: 'en', accent: 'from-sky-500 to-blue-600' },
-  { code: 'hi', accent: 'from-orange-500 to-amber-500' },
-  { code: 'mr', accent: 'from-fuchsia-500 to-pink-500' },
-  { code: 'bn', accent: 'from-emerald-500 to-green-600' },
-  { code: 'te', accent: 'from-indigo-500 to-violet-600' },
-  { code: 'ta', accent: 'from-rose-500 to-orange-500' },
-  { code: 'kn', accent: 'from-cyan-500 to-sky-600' },
-  { code: 'gu', accent: 'from-amber-500 to-orange-600' },
-  { code: 'ml', accent: 'from-teal-500 to-emerald-600' },
-  { code: 'pa', accent: 'from-purple-500 to-fuchsia-600' },
-  { code: 'or', accent: 'from-lime-500 to-green-600' },
-  { code: 'as', accent: 'from-blue-500 to-indigo-600' },
-];
+const LANGS: Language[] = ['en', 'hi', 'mr', 'bn', 'te', 'ta', 'kn', 'gu', 'ml', 'pa', 'or', 'as'];
 
 const SLIDE_THEMES = [
   { bg: 'from-sky-600 to-blue-700', icon: ShieldCheck },
@@ -70,48 +58,48 @@ const FIELD_ERRORS: Record<Language, { date: string; gender: string }> = {
     gender: 'I could not understand the gender. Please tap an option.',
   },
   hi: {
-    date: 'à¤¤à¤¾à¤°à¥€à¤–à¤¼ à¤¸à¤®à¤ à¤¨à¤¹à¥€à¤‚ à¤†à¤ˆà¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤•à¥ˆà¤²à¥‡à¤‚à¤¡à¤° à¤šà¥à¤¨à¥‡à¤‚à¥¤',
-    gender: 'à¤²à¤¿à¤‚à¤— à¤¸à¤®à¤ à¤¨à¤¹à¥€à¤‚ à¤†à¤¯à¤¾à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤à¤• à¤µà¤¿à¤•à¤²à¥à¤ª à¤šà¥à¤¨à¥‡à¤‚à¥¤',
+    date: 'तारीख़ समझ नहीं आई। कृपया कैलेंडर चुनें।',
+    gender: 'लिंग समझ नहीं आया। कृपया एक विकल्प चुनें।',
   },
   mr: {
-    date: 'à¤¤à¤¾à¤°à¥€à¤– à¤¸à¤®à¤œà¤²à¥€ à¤¨à¤¾à¤¹à¥€. à¤•à¥ƒà¤ªà¤¯à¤¾ à¤•à¥…à¤²à¥‡à¤‚à¤¡à¤° à¤µà¤¾à¤ªà¤°à¤¾.',
-    gender: 'à¤²à¤¿à¤‚à¤— à¤¸à¤®à¤œà¤²à¥‡ à¤¨à¤¾à¤¹à¥€. à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¤°à¥à¤¯à¤¾à¤¯ à¤¨à¤¿à¤µà¤¡à¤¾.',
+    date: 'तारीख समजली नाही. कृपया कॅलेंडर वापरा.',
+    gender: 'लिंग समजले नाही. कृपया पर्याय निवडा.',
   },
   bn: {
-    date: 'à¦¤à¦¾à¦°à¦¿à¦– à¦¬à§à¦à¦¤à§‡ à¦ªà¦¾à¦°à¦¿à¦¨à¦¿à¥¤ à¦…à¦¨à§à¦—à§à¦°à¦¹ à¦•à¦°à§‡ à¦•à§à¦¯à¦¾à¦²à§‡à¦¨à§à¦¡à¦¾à¦° à¦¬à§à¦¯à¦¬à¦¹à¦¾à¦° à¦•à¦°à§à¦¨à¥¤',
-    gender: 'à¦²à¦¿à¦™à§à¦— à¦¬à§à¦à¦¤à§‡ à¦ªà¦¾à¦°à¦¿à¦¨à¦¿à¥¤ à¦…à¦¨à§à¦—à§à¦°à¦¹ à¦•à¦°à§‡ à¦à¦•à¦Ÿà¦¿ à¦¬à¦¿à¦•à¦²à§à¦ª à¦¬à§‡à¦›à§‡ à¦¨à¦¿à¦¨à¥¤',
+    date: 'তারিখ বুঝতে পারিনি। অনুগ্রহ করে ক্যালেন্ডার ব্যবহার করুন।',
+    gender: 'লিঙ্গ বুঝতে পারিনি। অনুগ্রহ করে একটি বিকল্প বেছে নিন।',
   },
   te: {
-    date: 'à°¤à±‡à°¦à±€ à°…à°°à±à°¥à°‚ à°•à°¾à°²à±‡à°¦à±. à°¦à°¯à°šà±‡à°¸à°¿ à°•à±à°¯à°¾à°²à±†à°‚à°¡à°°à± à°‰à°ªà°¯à±‹à°—à°¿à°‚à°šà°‚à°¡à°¿.',
-    gender: 'à°²à°¿à°‚à°—à°‚ à°…à°°à±à°¥à°‚ à°•à°¾à°²à±‡à°¦à±. à°¦à°¯à°šà±‡à°¸à°¿ à°’à°• à°Žà°‚à°ªà°¿à°•à°¨à± à°Žà°‚à°šà±à°•à±‹à°‚à°¡à°¿.',
+    date: 'తేదీ అర్థం కాలేదు. దయచేసి క్యాలెండర్ ఉపయోగించండి.',
+    gender: 'లింగం అర్థం కాలేదు. దయచేసి ఒక ఎంపికను ఎంచుకోండి.',
   },
   ta: {
-    date: 'à®¤à¯‡à®¤à®¿ à®ªà¯à®°à®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ. à®¤à®¯à®µà¯à®šà¯†à®¯à¯à®¤à¯ à®¨à®¾à®Ÿà¯à®•à®¾à®Ÿà¯à®Ÿà®¿à®¯à¯ˆ à®ªà®¯à®©à¯à®ªà®Ÿà¯à®¤à¯à®¤à¯à®™à¯à®•à®³à¯.',
-    gender: 'à®ªà®¾à®²à®¿à®©à®®à¯ à®ªà¯à®°à®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ. à®¤à®¯à®µà¯à®šà¯†à®¯à¯à®¤à¯ à®’à®°à¯ à®¤à¯‡à®°à¯à®µà¯ˆà®¤à¯ à®¤à¯‡à®°à¯à®¨à¯à®¤à¯†à®Ÿà¯à®•à¯à®•à®µà¯à®®à¯.',
+    date: 'தேதி புரியவில்லை. தயவுசெய்து நாட்காட்டியை பயன்படுத்துங்கள்.',
+    gender: 'பாலினம் புரியவில்லை. தயவுசெய்து ஒரு தேர்வைத் தேர்ந்தெடுக்கவும்.',
   },
   kn: {
-    date: 'à²¦à²¿à²¨à²¾à²‚à²• à²…à²°à³à²¥à²µà²¾à²—à²²à²¿à²²à³à²². à²¦à²¯à²µà²¿à²Ÿà³à²Ÿà³ à²•à³à²¯à²¾à²²à³†à²‚à²¡à²°à³ à²¬à²³à²¸à²¿.',
-    gender: 'à²²à²¿à²‚à²— à²…à²°à³à²¥à²µà²¾à²—à²²à²¿à²²à³à²². à²¦à²¯à²µà²¿à²Ÿà³à²Ÿà³ à²’à²‚à²¦à³ à²†à²¯à³à²•à³†à²¯à²¨à³à²¨à³ à²†à²°à²¿à²¸à²¿.',
+    date: 'ದಿನಾಂಕ ಅರ್ಥವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಕ್ಯಾಲೆಂಡರ್ ಬಳಸಿ.',
+    gender: 'ಲಿಂಗ ಅರ್ಥವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಒಂದು ಆಯ್ಕೆಯನ್ನು ಆರಿಸಿ.',
   },
   gu: {
-    date: 'àª¤àª¾àª°à«€àª– àª¸àª®àªœàª¾àªˆ àª¨àª¥à«€. àª•à«ƒàªªàª¾ àª•àª°à«€àª¨à«‡ àª•à«‡àª²à«‡àª¨à«àª¡àª° àª‰àªªàª¯à«‹àª— àª•àª°à«‹.',
-    gender: 'àª²àª¿àª‚àª— àª¸àª®àªœàª¾àª¯à«àª‚ àª¨àª¥à«€. àª•à«ƒàªªàª¾ àª•àª°à«€àª¨à«‡ àªàª• àªµàª¿àª•àª²à«àªª àªªàª¸àª‚àª¦ àª•àª°à«‹.',
+    date: 'તારીખ સમજાઈ નથી. કૃપા કરીને કેલેન્ડર ઉપયોગ કરો.',
+    gender: 'લિંગ સમજાયું નથી. કૃપા કરીને એક વિકલ્પ પસંદ કરો.',
   },
   ml: {
-    date: 'à´¤àµ€à´¯à´¤à´¿ à´®à´¨à´¸àµà´¸à´¿à´²à´¾à´¯à´¿à´²àµà´². à´¦à´¯à´µà´¾à´¯à´¿ à´•à´²à´£àµà´Ÿàµ¼ à´‰à´ªà´¯àµ‹à´—à´¿à´•àµà´•àµà´•.',
-    gender: 'à´²à´¿à´‚à´—à´‚ à´®à´¨à´¸àµà´¸à´¿à´²à´¾à´¯à´¿à´²àµà´². à´¦à´¯à´µà´¾à´¯à´¿ à´’à´°àµ à´“à´ªàµà´·àµ» à´¤à´¿à´°à´žàµà´žàµ†à´Ÿàµà´•àµà´•àµà´•.',
+    date: 'തീയതി മനസ്സിലായില്ല. ദയവായി കലണ്ടർ ഉപയോഗിക്കുക.',
+    gender: 'ലിംഗം മനസ്സിലായില്ല. ദയവായി ഒരു ഓപ്ഷൻ തിരഞ്ഞെടുക്കുക.',
   },
   pa: {
-    date: 'à¨¤à¨¾à¨°à©€à¨– à¨¸à¨®à¨ à¨¨à¨¹à©€à¨‚ à¨†à¨ˆà¥¤ à¨•à¨¿à¨°à¨ªà¨¾ à¨•à¨°à¨•à©‡ à¨•à©ˆà¨²à©°à¨¡à¨° à¨µà¨°à¨¤à©‹à¥¤',
-    gender: 'à¨²à¨¿à©°à¨— à¨¸à¨®à¨ à¨¨à¨¹à©€à¨‚ à¨†à¨‡à¨†à¥¤ à¨•à¨¿à¨°à¨ªà¨¾ à¨•à¨°à¨•à©‡ à¨‡à©±à¨• à¨µà¨¿à¨•à¨²à¨ª à¨šà©à¨£à©‹à¥¤',
+    date: 'ਤਾਰੀਖ ਸਮਝ ਨਹੀਂ ਆਈ। ਕਿਰਪਾ ਕਰਕੇ ਕੈਲੰਡਰ ਵਰਤੋ।',
+    gender: 'ਲਿੰਗ ਸਮਝ ਨਹੀਂ ਆਇਆ। ਕਿਰਪਾ ਕਰਕੇ ਇੱਕ ਵਿਕਲਪ ਚੁਣੋ।',
   },
   or: {
-    date: 'à¬¤à¬¾à¬°à¬¿à¬– à¬¬à­à¬à¬¿ à¬ªà¬¾à¬°à¬¿à¬²à¬¿ à¬¨à¬¾à¬¹à¬¿à¬à¥¤ à¬¦à­Ÿà¬¾à¬•à¬°à¬¿ à¬•à­à­Ÿà¬¾à¬²à­‡à¬£à­à¬¡à¬° à¬¬à­à­Ÿà¬¬à¬¹à¬¾à¬° à¬•à¬°à¬¨à­à¬¤à­à¥¤',
-    gender: 'à¬²à¬¿à¬™à­à¬— à¬¬à­à¬à¬¿ à¬ªà¬¾à¬°à¬¿à¬²à¬¿ à¬¨à¬¾à¬¹à¬¿à¬à¥¤ à¬¦à­Ÿà¬¾à¬•à¬°à¬¿ à¬à¬• à¬¬à¬¿à¬•à¬³à­à¬ª à¬¬à¬¾à¬›à¬¨à­à¬¤à­à¥¤',
+    date: 'ତାରିଖ ବୁଝି ପାରିଲି ନାହିଁ। ଦୟାକରି କ୍ୟାଲେଣ୍ଡର ବ୍ୟବହାର କରନ୍ତୁ।',
+    gender: 'ଲିଙ୍ଗ ବୁଝି ପାରିଲି ନାହିଁ। ଦୟାକରି ଏକ ବିକଳ୍ପ ବାଛନ୍ତୁ।',
   },
   as: {
-    date: 'à¦¤à¦¾à§°à¦¿à¦– à¦¬à§à¦œà¦¿à¦¬ à¦¨à§‹à§±à¦¾à§°à¦¿à¦²à§‹à¦à¥¤ à¦…à¦¨à§à¦—à§à§°à¦¹ à¦•à§°à¦¿ à¦•à§‡à¦²à§‡à¦£à§à¦¡à¦¾à§° à¦¬à§à¦¯à§±à¦¹à¦¾à§° à¦•à§°à¦•à¥¤',
-    gender: 'à¦²à¦¿à¦‚à¦— à¦¬à§à¦œà¦¿à¦¬ à¦¨à§‹à§±à¦¾à§°à¦¿à¦²à§‹à¦à¥¤ à¦…à¦¨à§à¦—à§à§°à¦¹ à¦•à§°à¦¿ à¦à¦Ÿà¦¾ à¦¬à¦¿à¦•à¦²à§à¦ª à¦¬à¦¾à¦šà¦¨à¦¿ à¦•à§°à¦•à¥¤',
+    date: 'তাৰিখ বুজিব নোৱাৰিলোঁ। অনুগ্ৰহ কৰি কেলেণ্ডাৰ ব্যৱহাৰ কৰক।',
+    gender: 'লিংগ বুজিব নোৱাৰিলোঁ। অনুগ্ৰহ কৰি এটা বিকল্প বাচনি কৰক।',
   },
 };
 
@@ -420,63 +408,60 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -14 }}
-              className="w-full max-w-lg rounded-[30px] border border-gray-200 bg-white p-6 shadow-xl"
+              className="grid w-full max-w-4xl overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 md:grid-cols-[.85fr_1.15fr]"
             >
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                <Sparkles size={14} />
-                Raksha Setu
-              </div>
+              <section className="flex flex-col justify-between gap-4 bg-[#103e42] p-5 text-white md:p-9">
+                <div className="flex items-center gap-2 text-lg font-bold">
+                  <ShieldCheck aria-hidden className="text-teal-200" /> Swasthya Setu
+                </div>
+                <div>
+                  <p className="hidden text-xs font-semibold uppercase tracking-[.2em] text-teal-200 md:block">Family demo</p>
+                  <h2 className="mb-3 mt-4 hidden text-4xl font-bold leading-tight tracking-tight md:block">One place for family vaccinations.</h2>
+                  <p className="hidden leading-relaxed text-teal-50 md:block">Find a centre, choose a slot and keep track of appointments in the Raksha Setu app.</p>
+                  <p className="text-sm text-teal-100 md:mt-5">Demo only. Use fictional family details.</p>
+                </div>
+                <Link href="/integrity" className="inline-flex w-fit items-center gap-2 border-b border-teal-200/60 pb-1 text-sm font-semibold hover:text-teal-100">
+                  Try the cold-chain simulator <ArrowUpRight size={16} aria-hidden />
+                </Link>
+              </section>
 
-              <SwasthyaSewaGuide
-                prompt={guidePrompt}
-                language={selectedLanguage}
-                allowVoiceInput={false}
-                className="mb-5"
-                showUi={false}
-              />
-
-              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/10 text-primary">
-                <Languages size={30} />
-              </div>
-              <h1 className="text-3xl font-bold leading-tight">{copy.languageTitle}</h1>
-              <p className="mt-2 text-sm leading-relaxed text-gray-500">{copy.languageBody}</p>
-
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                {LANGS.map(({ code, accent }) => {
-                  const active = code === selectedLanguage;
-                  const label = LANGUAGE_NAMES[code];
-                  return (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => handleLanguageSelect(code)}
-                      className={`rounded-2xl border px-3 py-3 text-left transition-all ${
-                        active
-                          ? 'border-primary bg-primary/8 shadow-sm'
-                          : 'border-gray-200 bg-gray-50 hover:border-primary/40 hover:bg-primary/5'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-white shadow-sm`}>
-                          {label.charAt(0)}
-                        </div>
-                        <div>
-                          <p className={`text-sm font-bold ${active ? 'text-primary' : 'text-gray-800'}`}>{label}</p>
-                          <p className="text-[11px] uppercase tracking-[0.18em] text-gray-400">{code}</p>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={moveToSlides}
-                className="mt-6 h-13 w-full rounded-2xl bg-primary font-bold text-white shadow-lg shadow-primary/20"
-              >
-                {copy.languageButton}
-              </button>
+              <section className="p-5 sm:p-8" lang={selectedLanguage}>
+                <SwasthyaSewaGuide
+                  prompt={guidePrompt}
+                  language={selectedLanguage}
+                  allowVoiceInput={false}
+                  showUi={false}
+                />
+                <h1 className="text-2xl font-bold leading-tight tracking-tight">{copy.languageTitle}</h1>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{copy.languageBody}</p>
+                <div className="my-5 grid grid-cols-2 gap-2">
+                  {LANGS.map(code => {
+                    const active = code === selectedLanguage;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        lang={code}
+                        aria-pressed={active}
+                        onClick={() => handleLanguageSelect(code)}
+                        className={`flex min-h-12 items-center justify-between rounded-xl border px-3 text-left font-semibold transition-colors focus-visible:outline-offset-2 ${active
+                          ? 'border-teal-700 bg-teal-50 text-teal-900'
+                          : 'border-slate-200 text-slate-800 hover:bg-slate-50'}`}
+                      >
+                        {LANGUAGE_NAMES[code]}
+                        {active ? <Check size={17} aria-hidden /> : <span aria-hidden className="text-xs uppercase text-slate-500">{code}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={moveToSlides}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-800 px-4 py-3 font-semibold text-white hover:bg-teal-900"
+                >
+                  {copy.languageButton} <ChevronRight aria-hidden size={18} />
+                </button>
+              </section>
             </motion.div>
           )}
 

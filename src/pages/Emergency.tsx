@@ -30,7 +30,9 @@ function GuideSheet({ title, steps, onClose, callLabel }: { title: string; steps
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-          {steps.map((step, i) => (
+          {steps.some(step => /^(bite|inj|fev)Step[1-7]$/.test(step)) ? (
+            <p role="status">This guide is unavailable in the demo.</p>
+          ) : steps.map((step, i) => (
             <div key={i} className="flex gap-3.5 items-start">
               <div className="w-7 h-7 rounded-full bg-red-600 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                 <span className="text-xs font-bold text-white">{i + 1}</span>
@@ -98,7 +100,7 @@ export default function Emergency() {
 
   const GUIDES = {
     bite: {
-      title: `ðŸ• ${t('dogAnimalBite')}`,
+      title: `🐕 ${t('dogAnimalBite')}`,
       steps: [
         t('biteStep1') || 'Wash the wound immediately with soap and water for at least 15 minutes under running water.',
         t('biteStep2') || 'Apply an antiseptic like povidone-iodine or alcohol to the wound.',
@@ -109,7 +111,7 @@ export default function Emergency() {
       ],
     },
     injury: {
-      title: `ðŸ©¹ ${t('injuryWound')}`,
+      title: `🩹 ${t('injury')}`,
       steps: [
         t('injStep1') || 'Apply firm pressure with a clean cloth to stop bleeding. Hold for 10â€“15 minutes.',
         t('injStep2') || 'If the wound is deep or gaping, do NOT try to close it yourself.',
@@ -121,7 +123,7 @@ export default function Emergency() {
       ],
     },
     fever: {
-      title: `ðŸŒ¡ï¸ ${t('highFeverChild')}`,
+      title: `🌡️ ${t('highFeverChild')}`,
       steps: [
         t('fevStep1') || 'Check temperature: Fever is â‰¥ 38Â°C (100.4Â°F). Use a digital thermometer.',
         t('fevStep2') || 'Give age-appropriate paracetamol (Crocin/Calpol) as per weight-based dose.',
@@ -231,9 +233,9 @@ export default function Emergency() {
           <p className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-2 px-0.5">{t('firstAidGuides')}</p>
           <div className="space-y-2">
             {[
-              { key: 'bite' as const, icon: 'ðŸ•', title: t('dogAnimalBite'), sub: t('animalBiteSub'), bg: 'bg-orange-500', lightBg: 'bg-orange-50 dark:bg-orange-950/30', border: 'border-orange-200 dark:border-orange-800' },
-              { key: 'injury' as const, icon: 'ðŸ©¹', title: t('injuryWound'), sub: t('injurySub'), bg: 'bg-violet-500', lightBg: 'bg-violet-50 dark:bg-violet-950/30', border: 'border-violet-200 dark:border-violet-800' },
-              { key: 'fever' as const, icon: 'ðŸŒ¡ï¸', title: t('highFeverChild'), sub: t('feverSub'), bg: 'bg-amber-500', lightBg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800' },
+              { key: 'bite' as const, icon: '🐕', title: t('dogAnimalBite'), sub: t('animalBiteSub'), bg: 'bg-orange-500', lightBg: 'bg-orange-50 dark:bg-orange-950/30', border: 'border-orange-200 dark:border-orange-800' },
+              { key: 'injury' as const, icon: '🩹', title: t('injury'), sub: t('injurySub'), bg: 'bg-violet-500', lightBg: 'bg-violet-50 dark:bg-violet-950/30', border: 'border-violet-200 dark:border-violet-800' },
+              { key: 'fever' as const, icon: '🌡️', title: t('highFeverChild'), sub: t('feverSub'), bg: 'bg-amber-500', lightBg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800' },
             ].map(({ key, icon, title, sub, bg, lightBg, border }) => (
               <button key={key} onClick={() => setOpenGuide(key)}
                 className={`w-full flex items-center gap-3.5 p-3.5 rounded-2xl border ${lightBg} ${border} text-left active:scale-[0.99] transition-transform`}>

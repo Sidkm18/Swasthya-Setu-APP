@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 
+import { createSessionToken } from "../shared/authSession.js";
+
+process.env.DEMO_MODE = "true";
+process.env.AUTH_SECRET = "voice-test-only";
+const cookie = "swasthya_session=" + createSessionToken({ userId: "1", role: "parent" });
 process.env.SARVAM_API_KEY = "test-sarvam-key";
 const { handleApiRequest } = await import("../server/mockApiHandler.js");
 
@@ -9,7 +14,7 @@ function request(method, url, body) {
     const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
     req.method = method;
     req.url = url;
-    req.headers = { "content-type": "application/json" };
+    req.headers = { cookie, "content-type": "application/json" };
     const chunks = [];
     const res = {
       statusCode: 200,

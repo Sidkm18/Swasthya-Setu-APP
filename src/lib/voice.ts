@@ -732,7 +732,7 @@ export function parseSpokenDate(value: string): string | null {
   }
 
   if (parts.length >= 3) {
-    const [first, second, third] = parts;
+    const [first = '', second = '', third = ''] = parts;
     if (first.length === 4) {
       return toIsoDateValue(Number(first), Number(second) - 1, Number(third));
     }
