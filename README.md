@@ -2,11 +2,11 @@
 
 A multilingual family vaccination demo with two ways to explore the project. The parent app, Raksha Setu, covers family profiles, centre selection and bookings. The cold-chain simulator lets you trace a synthetic sensor event to a vial verification result.
 
-**[Watch the cold-chain demos](https://swasthya-set.vercel.app/#demos)** · [Booking workflow](shared/appointmentWorkflow.js) · [Capacity tests](tests/booking-integrity.test.mjs) · [Ownership tests](tests/authorization.test.mjs)
+**[Watch the cold-chain demos](https://swasthya-set.vercel.app/#demos)** · [Try the last-slot demo](https://swasthya-set.vercel.app/#booking) · [Booking workflow](shared/appointmentWorkflow.js) · [Capacity tests](tests/booking-integrity.test.mjs) · [Ownership tests](tests/authorization.test.mjs)
 
 ![Language selection and cold-chain simulator shortcut](docs/family-demo.jpg)
 
-The showcase is a separate presentation. To try the application in this repository, run it locally with fictional details. The sample records and simulator results have no clinical use.
+The [public showcase](showcase) is a standalone presentation. Preview it with `python3 -m http.server 8080 --directory showcase` and open [localhost:8080](http://localhost:8080/). To try the application in this repository, run it locally with fictional details. The sample records and simulator results have no clinical use.
 
 ## Run locally
 

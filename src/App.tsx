@@ -37,6 +37,24 @@ const queryClient = new QueryClient({
   },
 });
 
+const pageNames: Record<string, string> = {
+  '/': 'Family dashboard', '/schedule': 'Appointment schedule', '/centers': 'Find a centre',
+  '/assistant': 'Assistant', '/children': 'Family profiles', '/settings': 'Settings',
+  '/emergency': 'Emergency information', '/abha': 'Health records', '/guidance': 'Family guide',
+  '/integrity': 'Vaccine transport simulator', '/pin-status': 'Local availability',
+};
+
+function PageTitle({ onboarding }: { onboarding: boolean }) {
+  const [path] = useLocation();
+  useEffect(() => {
+    const label = onboarding && path !== '/integrity'
+      ? 'Family booking demo'
+      : pageNames[path] ?? 'Page not found';
+    document.title = label + ' | Swasthya Setu';
+  }, [path, onboarding]);
+  return null;
+}
+
 function VoiceRouteGuard() {
   const [location] = useLocation();
 
@@ -150,6 +168,7 @@ function AppContent() {
 
   return (
     <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+      <PageTitle onboarding={showOnboarding} />
       {showOnboarding ? (
         <Switch>
           <Route path="/integrity"><div className="integrity-preview"><IntegrityDashboard /></div></Route>

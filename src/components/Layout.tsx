@@ -115,9 +115,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <div className="flex h-screen w-full flex-col overflow-hidden bg-slate-50 dark:bg-gray-950">
         <header className="z-40 flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-900">
           <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-              <span className="text-xs font-bold leading-none text-white">SS</span>
-            </div>
+            <img src={import.meta.env.BASE_URL + 'favicon.svg'} alt="" width="32" height="32" />
             <span className="text-sm font-bold tracking-tight text-gray-900 dark:text-white">Swasthya Setu</span>
           </Link>
 

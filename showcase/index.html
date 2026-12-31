@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123d3a">
+  <meta name="description" content="Explore two vaccine transport demos, a multilingual booking prototype and its public source code.">
+  <meta property="og:title" content="Swasthya Setu — Vaccine transport and booking demos">
+  <meta property="og:description" content="Follow a sensor alert on a delivery, then see how our booking app handles two requests for the last appointment. All records are fictional.">
+  <meta property="og:type" content="website">
+  <title>Swasthya Setu — Vaccine transport and booking demos</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="assets/space-medium.ttf" type="font/ttf" crossorigin>
+  <link rel="preload" as="image" href="assets/cold-chain-carrier.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header wrap" id="top">
+    <a class="wordmark" href="#top" aria-label="Swasthya Setu home"><img src="./favicon.svg" width="36" height="36" alt="">Swasthya Setu</a>
+    <nav aria-label="Main navigation">
+      <a href="#about">About</a>
+      <a href="#journey">The journey</a>
+      <a href="#demos">Demos</a>
+      <a href="#patient">Patient app</a>
+      <a href="#booking">Booking test</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <span class="tagline">Vaccine logistics · Interactive demo</span><h1 id="hero-title">Follow a vaccine<br>from box to clinic.</h1>
+        <p>Follow a sensor alert on a delivery, then see how our booking app handles two requests for the last appointment. All records are fictional.</p>
+        <div class="actions"><a class="button" href="#demos">Watch the demos <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="source" href="https://github.com/Sidkm18/Swasthya-Setu-APP">View source ↗</a></div>
+      </div>
+      <figure class="hero-art">
+        <img src="assets/cold-chain-carrier.png" width="1536" height="1024" alt="Conceptual illustration of a translucent vaccine transport carrier with a teal base and amber sensor light" fetchpriority="high">
+      </figure>
+      <ul class="principles" aria-label="Project focus">
+        <li><a href="#journey">Trace a shipment ↓</a></li><li><a href="#patient">Preview the app ↓</a></li><li><a href="#scope">Explore the code ↓</a></li>
+      </ul>
+    </section>
+    <section class="challenge" id="about" aria-labelledby="challenge-title">
+      <div class="wrap">
+        <p class="section-label">01 / The challenge</p>
+        <h2 id="challenge-title">What happened between handoffs?</h2>
+        <p class="section-intro">The cold chain is the system that keeps a shipment at a controlled temperature. In this example, a clinic receives a box on time. A look at the sensor log raises a question about the trip.</p>
+        <div class="challenge-grid">
+          <article><h3>09:00 · Dispatch</h3><p>The driver closes the carrier. A light sensor records the starting conditions.</p></article>
+          <article><h3>09:24 · In transit</h3><p>The sensor detects a burst of light. Was the lid opened during a scheduled stop?</p></article>
+          <article><h3>10:10 · Arrival</h3><p>The receiving team can match the alert to the driver’s notes before drawing a conclusion.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="journey wrap" id="journey" aria-labelledby="journey-title">
+      <p class="section-label">02 / The journey</p>
+      <h2 id="journey-title">How the alert becomes a record.</h2>
+      <div class="steps" role="tablist" aria-label="Explore the project journey">
+        <button id="tab-sense" role="tab" aria-selected="true" aria-controls="panel-sense" tabindex="0"><span class="step-number">01</span> Sense <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        <button id="tab-record" role="tab" aria-selected="false" aria-controls="panel-record" tabindex="-1"><span class="step-number">02</span> Record <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        <button id="tab-verify" role="tab" aria-selected="false" aria-controls="panel-verify" tabindex="-1"><span class="step-number">03</span> Verify <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+      </div>
+      <div id="panel-sense" class="journey-panel" role="tabpanel" aria-labelledby="tab-sense" tabindex="0">
+        <div class="panel-copy"><h3>Spot a change.</h3><p>The sensor logs a change in light at 09:24. A timestamp tells the reviewer where to start looking.</p></div>
+        <ol class="event-line" aria-label="Illustrative sensing journey"><li class="current">Shipment begins</li><li>Condition event</li><li>Review context</li></ol>
+      </div>
+      <div id="panel-record" class="journey-panel" role="tabpanel" aria-labelledby="tab-record" tabindex="0" hidden>
+        <div class="panel-copy"><h3>Give every event a history.</h3><p>The simulator connects each event to the previous entry in a local audit log. The sequence gives reviewers a trail to follow.</p></div>
+        <ol class="event-line" aria-label="Illustrative recording journey"><li>Event observed</li><li class="current">History recorded</li><li>Integrity checked</li></ol>
+      </div>
+      <div id="panel-verify" class="journey-panel" role="tabpanel" aria-labelledby="tab-verify" tabindex="0" hidden>
+        <div class="panel-copy"><h3>Check the handoff.</h3><p>Compare the 09:24 alert with the stop log. A light reading alone cannot tell us why the lid opened.</p></div>
+        <ol class="event-line" aria-label="Illustrative verification journey"><li>History retrieved</li><li>Events reviewed</li><li class="current">Review the stop</li></ol>
+      </div>
+    </section>
+    <section class="demos" id="demos" aria-labelledby="demos-title">
+      <div class="wrap">
+        <p class="section-label">03 / See it in motion</p>
+        <h2 id="demos-title">Two alerts from the road.</h2>
+        <p class="section-intro">Watch a route deviation and a light sensor event in two short videos.</p>
+        <div class="video-grid">
+          <a class="video-card" href="https://youtu.be/ZtNJq55vsSU?si=l-LTbLkBjqTR7hHu" target="_blank" rel="noopener noreferrer">
+            <div class="video-thumb geo-thumb"><span class="play" aria-hidden="true">▶</span><span class="video-tag">Demo 01</span></div>
+            <div class="video-card-copy"><div><h3>A detour from the route</h3><p>A carrier moves outside its expected area.</p></div><span class="video-link">Watch demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></div>
+          </a>
+          <a class="video-card" href="https://youtube.com/shorts/v5T6dT0sIGg?si=0u0oGlGg7j-Fin7Y" target="_blank" rel="noopener noreferrer">
+            <div class="video-thumb light-thumb"><span class="play" aria-hidden="true">▶</span><span class="video-tag">Demo 02 · Short</span></div>
+            <div class="video-card-copy"><div><h3>Light inside the carrier</h3><p>A change in light prompts a closer look at the carrier.</p></div><span class="video-link">Watch short <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></div>
+          </a>
+        </div>
+      </div>
+    </section>
+    <section class="system" id="booking" aria-labelledby="system-title">
+      <div class="wrap">
+        <p class="section-label">04 / Booking simulator</p>
+        <div class="booking-layout">
+          <div>
+            <h2 id="system-title">Two requests.<br>One slot.</h2>
+            <p class="section-intro">Two people can see the same appointment before either booking finishes. Choose which request reaches the server first and see how the second one is handled.</p>
+            <p class="booking-foot">This browser simulation illustrates a test we run against the booking API. It makes no appointments.</p>
+          </div>
+          <div class="booking-sheet">
+            <div class="booking-top"><strong>09:00 – 10:00</strong><span id="capacity">1 slot left</span></div>
+            <div class="booking-row"><span>Request A</span><strong id="result-a">Waiting</strong></div>
+            <div class="booking-row"><span>Request B</span><strong id="result-b">Waiting</strong></div>
+            <div class="booking-buttons" role="group" aria-label="Order of arrival">
+              <button type="button" data-first="a" aria-pressed="false">A arrives first</button>
+              <button type="button" data-first="b" aria-pressed="false">B arrives first</button>
+              <button type="button" id="reset-booking">Reset</button>
+            </div>
+            <p id="booking-explanation" role="status">Both requests are ready for the same slot.</p>
+            <a href="https://github.com/Sidkm18/Swasthya-Setu-APP/blob/main/tests/booking-integrity.test.mjs#L439">See the test in GitHub ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="patient" id="patient" aria-labelledby="patient-title">
+      <div class="wrap patient-grid">
+        <div class="patient-copy"><p class="section-label">05 / Patient access</p><h2 id="patient-title">Preview the family app.</h2><p class="patient-lede">Choose a language, then use the two buttons on the phone to see a sample centre and a QR result. This preview uses fictional records and never opens your camera.</p><div class="language-tabs" role="tablist" aria-label="Patient app languages"><button class="language-tab is-active" id="patient-lang-en" role="tab" aria-selected="true" aria-controls="patient-phone" data-lang="en">English</button><button class="language-tab" id="patient-lang-hi" role="tab" aria-selected="false" aria-controls="patient-phone" data-lang="hi">हिंदी</button><button class="language-tab" id="patient-lang-mr" role="tab" aria-selected="false" aria-controls="patient-phone" data-lang="mr">मराठी</button><button class="language-tab" id="patient-lang-ta" role="tab" aria-selected="false" aria-controls="patient-phone" data-lang="ta">தமிழ்</button></div><p class="language-note" id="language-note">Switch languages to preview the patient-facing experience.</p></div>
+        <div class="phone-stage"><div class="phone-orbit orbit-one" aria-hidden="true"></div><div class="phone-orbit orbit-two" aria-hidden="true"></div><div class="phone" aria-label="Animated Swasthya Setu patient app preview"><div class="phone-speaker" aria-hidden="true"></div><div class="phone-screen" id="patient-phone" role="tabpanel" aria-labelledby="patient-lang-en" aria-live="polite"><div class="phone-status"><span>9:41</span><span>● ◒ ▰</span></div><div class="phone-appbar"><img src="./favicon.svg" alt="" width="25" height="25"><strong>Swasthya Setu</strong><span class="phone-menu">•••</span></div><div class="phone-greeting"><small id="phone-kicker">Good morning</small><h3 id="phone-title">Your vaccine journey</h3><p id="phone-subtitle">Find a centre, book a slot, and keep your record close.</p></div><div class="phone-card"><div class="phone-card-top"><span class="phone-card-icon">✓</span><span><small id="phone-card-label">Latest status</small><strong id="phone-card-title">Vaccine record ready</strong></span></div><div class="phone-progress"><span></span></div><small id="phone-card-meta">Verified event history · 3 updates</small></div><div class="phone-actions"><button id="phone-action-primary">Find a centre</button><button id="phone-action-secondary">Scan QR</button></div><div class="phone-nav"><span class="active">⌂<small>Home</small></span><span>▣<small>Bookings</small></span><span>◉<small>Records</small></span></div><div class="phone-pulse" aria-hidden="true"></div></div></div></div>
+      </div>
+    </section>
+    <section class="scope" id="scope" aria-labelledby="scope-title">
+      <div class="wrap">
+        <h2 id="scope-title">Inside the prototype.</h2>
+        <div class="scope-grid">
+          <article><h3>Cold-chain simulation</h3><p>The simulator records synthetic temperature readings in a local event log. Run it on your machine to compare a normal trip with a temperature spike.</p><p><a href="https://github.com/Sidkm18/Swasthya-Setu-APP#vaccine-integrity-mvp">Read the setup guide ↗</a></p></article>
+          <article><h3>Booking and storage</h3><p>I added PostgreSQL support alongside SQLite and tested concurrent requests for the final slot. I also checked that families can only read their own records.</p><p><a href="https://github.com/Sidkm18/Swasthya-Setu-APP/blob/main/tests/booking-integrity.test.mjs">Read the booking tests ↗</a></p></article>
+        </div>
+        <footer><a class="wordmark" href="#top"><img src="./favicon.svg" width="36" height="36" alt="">Swasthya Setu</a><p>Prototype · Sample data</p><a class="back-top" href="#top" aria-label="Back to top">↑</a></footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

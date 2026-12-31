@@ -412,7 +412,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
             >
               <section className="flex flex-col justify-between gap-4 bg-[#103e42] p-5 text-white md:p-9">
                 <div className="flex items-center gap-2 text-lg font-bold">
-                  <ShieldCheck aria-hidden className="text-teal-200" /> Swasthya Setu
+                  <img src={import.meta.env.BASE_URL + 'favicon.svg'} alt="" width="32" height="32" /> Swasthya Setu
                 </div>
                 <div>
                   <p className="hidden text-xs font-semibold uppercase tracking-[.2em] text-teal-200 md:block">Family demo</p>
